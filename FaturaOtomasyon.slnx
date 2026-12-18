@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FaturaOtomasyon.Business/FaturaOtomasyon.Business.csproj" />
+    <Project Path="src/FaturaOtomasyon.DataAccess/FaturaOtomasyon.DataAccess.csproj" />
+    <Project Path="src/FaturaOtomasyon.Entities/FaturaOtomasyon.Entities.csproj" />
+    <Project Path="src/FaturaOtomasyon.UI/FaturaOtomasyon.UI.csproj" />
+  </Folder>
+</Solution>
