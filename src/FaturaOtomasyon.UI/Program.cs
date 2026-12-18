@@ -1,20 +1,71 @@
+using System.Globalization;
 using DevExpress.LookAndFeel;
+using DevExpress.XtraEditors;
+using FaturaOtomasyon.Business;
 using FaturaOtomasyon.UI.Forms;
+using FaturaOtomasyon.UI.Yardimcilar;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FaturaOtomasyon.UI;
 
 static class Program
 {
     /// <summary>
-    /// Uygulamanın giriş noktası.
+    /// Uygulamanın bağımlılık kabı. Formlar ihtiyaç duydukları servisleri buradan alır (BaseForm üzerinden).
     /// </summary>
+    public static IServiceProvider Servisler { get; private set; } = null!;
+
+    public static IConfiguration Ayarlar { get; private set; } = null!;
+
     [STAThread]
     static void Main()
     {
         ApplicationConfiguration.Initialize();
 
-        // DevExpress'in modern "WXI" temasını tüm formlara uygular.
+        // Sayı ve tarihler Türkçe biçimde görünsün: 1.234,56 ve 18.12.2026
+        var turkce = new CultureInfo("tr-TR");
+        CultureInfo.DefaultThreadCurrentCulture = turkce;
+        Thread.CurrentThread.CurrentCulture = turkce;
+
+        // Yakalanmamış hatalar uygulamayı çökertmesin: kullanıcıya mesaj göster, log dosyasına yaz.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => HataYoneticisi.Goster(e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception ex) HataYoneticisi.Kaydet(ex);
+        };
+
         UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI);
+
+        // 1) Ayarları oku (appsettings.json)
+        Ayarlar = new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json", optional: false)
+            .Build();
+
+        var baglantiCumlesi = Ayarlar.GetConnectionString("FaturaDb")
+            ?? throw new InvalidOperationException("appsettings.json içinde 'FaturaDb' bağlantı cümlesi yok.");
+
+        // 2) Servisleri kaydet (DI)
+        Servisler = new ServiceCollection()
+            .AddIsKatmani(baglantiCumlesi)
+            .BuildServiceProvider();
+
+        // 3) Veritabanını hazırla
+        try
+        {
+            Servisler.VeritabaniniHazirla();
+        }
+        catch (Exception ex)
+        {
+            HataYoneticisi.Kaydet(ex);
+            XtraMessageBox.Show(
+                "Veritabanına bağlanılamadı. SQL Server'ın çalıştığından ve appsettings.json içindeki " +
+                "bağlantı cümlesinin doğru olduğundan emin olun.\n\nAyrıntı: " + ex.Message,
+                "Bağlantı Hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
 
         Application.Run(new AnaForm());
     }

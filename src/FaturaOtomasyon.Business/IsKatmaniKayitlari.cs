@@ -1,6 +1,8 @@
 using FaturaOtomasyon.Business.Dogrulama;
 using FaturaOtomasyon.Business.Services;
 using FaturaOtomasyon.DataAccess;
+using FaturaOtomasyon.DataAccess.Context;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FaturaOtomasyon.Business;
@@ -32,5 +34,16 @@ public static class IsKatmaniKayitlari
         services.AddScoped<FaturaDogrulayici>();
 
         return services;
+    }
+
+    /// <summary>
+    /// Veritabanı yoksa oluşturur, bekleyen migration varsa uygular.
+    /// Uygulama başka bir bilgisayarda ilk kez açıldığında tabloların hazır olmasını sağlar.
+    /// </summary>
+    public static void VeritabaniniHazirla(this IServiceProvider servisler)
+    {
+        using var kapsam = servisler.CreateScope();
+        var context = kapsam.ServiceProvider.GetRequiredService<AppDbContext>();
+        context.Database.Migrate();
     }
 }
