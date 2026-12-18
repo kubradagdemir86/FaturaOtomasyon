@@ -127,7 +127,12 @@ public class FaturaListesiForm : BaseForm, IYenilenebilir
         _cmbDurum.Properties.Items.Add(new ImageComboBoxItem("Tümü", -1));
         foreach (var durum in Enum.GetValues<FaturaDurumu>())
             _cmbDurum.Properties.Items.Add(new ImageComboBoxItem(durum.Ad(), (int)durum));
-        _cmbDurum.EditValue = -1;
+
+        // Boş tarih kutusu "tarih filtresi yok" demektir; kullanıcı silebilsin diye.
+        _dtBaslangic.Properties.AllowNullInput = DevExpress.Utils.DefaultBoolean.True;
+        _dtBitis.Properties.AllowNullInput = DevExpress.Utils.DefaultBoolean.True;
+        _dtBaslangic.Properties.NullValuePrompt = "Başlangıç";
+        _dtBitis.Properties.NullValuePrompt = "Bitiş";
     }
 
     private FaturaFiltresi FiltreyiOku() => new()
@@ -141,18 +146,28 @@ public class FaturaListesiForm : BaseForm, IYenilenebilir
 
     private async Task FiltreleriTemizleAsync()
     {
+        FiltreleriSifirla();
+        await YenileAsync();
+    }
+
+    /// <summary>
+    /// Filtreleri "hepsi" durumuna getirir. Form ekrana geldikten SONRA da çağrılır;
+    /// çünkü DevExpress editörleri ilk gösterimde boş değeri bugünün tarihiyle doldurabiliyor.
+    /// </summary>
+    private void FiltreleriSifirla()
+    {
         _dtBaslangic.EditValue = null;
         _dtBitis.EditValue = null;
         _cmbFirma.EditValue = null;
         _cmbKategori.EditValue = null;
-        _cmbDurum.EditValue = -1;
-        await YenileAsync();
+        _cmbDurum.SelectedIndex = 0;   // "Tümü"
     }
 
     // ================================================================== Veri
     protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
+        FiltreleriSifirla();
         await YenileAsync();
     }
 
