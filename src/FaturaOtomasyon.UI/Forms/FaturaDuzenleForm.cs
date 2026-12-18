@@ -47,6 +47,9 @@ public class FaturaDuzenleForm : BaseForm
     private readonly GridControl _gridSonuclar = new();
     private readonly GridView _gorunumSonuclar;
 
+    private TabbedControlGroup _sekmeler = null!;
+    private LayoutControlGroup _sonucSayfasi = null!;
+
     // DXErrorProvider: hatalı kutunun yanında kırmızı / sarı ikon gösterir.
     private readonly DXErrorProvider _hataGosterici = new();
     private readonly Dictionary<string, Control> _alanKontrolleri;
@@ -186,7 +189,7 @@ public class FaturaDuzenleForm : BaseForm
         var bilgiGrubu = kok.AddGroup("Fatura Bilgileri");
         var firma = bilgiGrubu.AddItem("Firma *", _cmbFirma);
         var btnYeniFirma = Arayuz.Buton("Yeni Firma", Ikonlar.Yeni, async (_, _) => await YeniFirmaAsync());
-        Etiketsiz(bilgiGrubu.AddItem(string.Empty, btnYeniFirma, firma, InsertType.Right));
+        SabitGenislik(bilgiGrubu.AddItem(string.Empty, btnYeniFirma, firma, InsertType.Right), 150);
 
         var faturaNo = bilgiGrubu.AddItem("Fatura No *", _txtFaturaNo);
         bilgiGrubu.AddItem("ETTN", _txtEttn, faturaNo, InsertType.Right);
@@ -204,37 +207,36 @@ public class FaturaDuzenleForm : BaseForm
         var genel = tutarGrubu.AddItem("Genel Toplam *", _txtGenelToplam, kdv, InsertType.Right);
         var btnHesapla = Arayuz.Buton("Ara + KDV → Genel", Ikonlar.Onay, (_, _) =>
             _txtGenelToplam.EditValue = _txtAraToplam.Value + _txtKdv.Value);
-        Etiketsiz(tutarGrubu.AddItem(string.Empty, btnHesapla, genel, InsertType.Right));
+        SabitGenislik(tutarGrubu.AddItem(string.Empty, btnHesapla, genel, InsertType.Right), 190);
+        foreach (var item in new[] { ara, kdv, genel }) item.TextLocation = DevExpress.Utils.Locations.Top;
+        _txtGenelToplam.Properties.Appearance.Font = new Font("Segoe UI Semibold", 11F);
+        _txtGenelToplam.Properties.Appearance.Options.UseFont = true;
 
-        // --- Kalemler ---
-        var kalemGrubu = kok.AddGroup("Kalemler (isteğe bağlı)");
-        var kalemItem = kalemGrubu.AddItem(string.Empty, _gridKalemler);
-        Etiketsiz(kalemItem);
-        kalemItem.SizeConstraintsType = SizeConstraintsType.Custom;
-        kalemItem.MinSize = new Size(200, 150);
+        // --- Sekmeler: Kalemler / Kontrol Sonuçları / Notlar ---
+        // TabbedControlGroup: aynı alanı birden fazla içerik için sekmelerle paylaşır; pencere kalabalıklaşmaz.
+        _sekmeler = kok.AddTabbedGroup();
+
+        var kalemSayfasi = _sekmeler.AddTabPage("Kalemler (isteğe bağlı)");
+        Esnek(kalemSayfasi.AddItem(string.Empty, _gridKalemler), 160);
         var btnKalemdenHesapla = Arayuz.Buton("Toplamları kalemlerden hesapla", Ikonlar.Yenile,
             (_, _) => KalemlerdenHesapla());
-        Etiketsiz(kalemGrubu.AddItem(string.Empty, btnKalemdenHesapla));
+        SabitGenislik(kalemSayfasi.AddItem(string.Empty, btnKalemdenHesapla), 260);
 
-        // --- Notlar ---
-        var notItem = kok.AddItem("Notlar", _txtNotlar);
-        notItem.SizeConstraintsType = SizeConstraintsType.Custom;
-        notItem.MinSize = new Size(100, 50);
-        notItem.MaxSize = new Size(0, 70);
+        _sonucSayfasi = _sekmeler.AddTabPage("Kontrol Sonuçları");
+        Esnek(_sonucSayfasi.AddItem(string.Empty, _gridSonuclar), 160);
 
-        // --- Kontrol sonuçları ---
-        var sonucGrubu = kok.AddGroup("Kontrol Sonuçları");
-        var sonucItem = sonucGrubu.AddItem(string.Empty, _gridSonuclar);
-        Etiketsiz(sonucItem);
-        sonucItem.SizeConstraintsType = SizeConstraintsType.Custom;
-        sonucItem.MinSize = new Size(200, 110);
+        var notSayfasi = _sekmeler.AddTabPage("Notlar");
+        Esnek(notSayfasi.AddItem(string.Empty, _txtNotlar), 160);
+
+        _sekmeler.SelectedTabPage = _sonucSayfasi;
 
         // --- Alt butonlar ---
         var btnKontrol = Arayuz.Buton("Kontrol Et", Ikonlar.Uyari, async (_, _) => await KontrolEtAsync());
-        var btnKaydet = Arayuz.Buton("Onayla ve Kaydet", Ikonlar.Kaydet, async (_, _) => await KaydetAsync());
+        var btnKaydet = Arayuz.AnaButon("Onayla ve Kaydet", Ikonlar.Kaydet, async (_, _) => await KaydetAsync());
         var btnIptal = Arayuz.Buton("İptal", Ikonlar.Iptal, (_, _) => Close());
-        var butonlar = Arayuz.AracCubugu(btnKontrol, btnKaydet, btnIptal);
+        var butonlar = Arayuz.Serit(btnKaydet, btnKontrol, btnIptal);
         butonlar.Dock = DockStyle.Bottom;
+        butonlar.Padding = new System.Windows.Forms.Padding(10, 6, 10, 6);
 
         Controls.Add(yerlesim);
         Controls.Add(butonlar);
@@ -242,6 +244,24 @@ public class FaturaDuzenleForm : BaseForm
     }
 
     private static void Etiketsiz(LayoutControlItem item) => item.TextVisible = false;
+
+    /// <summary>Butonların gereğinden fazla genişlemesini engeller.</summary>
+    private static void SabitGenislik(LayoutControlItem item, int genislik)
+    {
+        Etiketsiz(item);
+        item.SizeConstraintsType = SizeConstraintsType.Custom;
+        item.MinSize = new Size(genislik, 36);
+        item.MaxSize = new Size(genislik, 36);
+    }
+
+    /// <summary>Liste gibi kontrollerin hem genişlikte hem yükseklikte büyüyebilmesini sağlar.</summary>
+    private static void Esnek(LayoutControlItem item, int minYukseklik)
+    {
+        Etiketsiz(item);
+        item.SizeConstraintsType = SizeConstraintsType.Custom;
+        item.MinSize = new Size(200, minYukseklik);
+        item.MaxSize = new Size(0, 0);   // 0 = sınır yok
+    }
 
     // ================================================================== Veri yükleme
     protected override async void OnShown(EventArgs e)
@@ -410,6 +430,7 @@ public class FaturaDuzenleForm : BaseForm
     private void SonuclariGoster(DogrulamaRaporu rapor)
     {
         _hataGosterici.ClearErrors();
+        _sekmeler.SelectedTabPage = _sonucSayfasi;
 
         var satirlar = rapor.Sonuclar
             .OrderByDescending(s => s.Seviye)

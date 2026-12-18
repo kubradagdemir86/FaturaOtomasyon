@@ -36,6 +36,8 @@ static class Program
             if (e.ExceptionObject is Exception ex) HataYoneticisi.Kaydet(ex);
         };
 
+        // Görünüm: Windows 11 tarzı WXI teması ve biraz daha büyük, okunaklı yazı tipi.
+        WindowsFormsSettings.DefaultFont = new Font("Segoe UI", 9.75F);
         UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI);
 
         // 1) Ayarları oku (appsettings.json)

@@ -47,10 +47,11 @@ public class FirmaDuzenleForm : BaseForm
         adres.SizeConstraintsType = SizeConstraintsType.Custom;
         adres.MinSize = new Size(100, 80);
 
-        var btnKaydet = Arayuz.Buton("Kaydet", Ikonlar.Kaydet, async (_, _) => await KaydetAsync());
+        var btnKaydet = Arayuz.AnaButon("Kaydet", Ikonlar.Kaydet, async (_, _) => await KaydetAsync());
         var btnIptal = Arayuz.Buton("İptal", Ikonlar.Iptal, (_, _) => Close());
-        var butonlar = Arayuz.AracCubugu(btnKaydet, btnIptal);
+        var butonlar = Arayuz.Serit(btnKaydet, btnIptal);
         butonlar.Dock = DockStyle.Bottom;
+        butonlar.Padding = new Padding(10, 6, 10, 6);
 
         Controls.Add(yerlesim);
         Controls.Add(butonlar);

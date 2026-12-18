@@ -18,7 +18,8 @@ public class FirmaListesiForm : BaseForm, IYenilenebilir
         Text = "Firmalar";
 
         (_grid, _gorunum) = Arayuz.ListeOlustur();
-        Arayuz.Sutun(_gorunum, nameof(Firma.Unvan), "Ünvan", genislik: 250);
+        _gorunum.OptionsFind.FindNullPrompt = "Ara... (ünvan, vergi no)";
+        Arayuz.Sutun(_gorunum, nameof(Firma.Unvan), "Ünvan", genislik: 280);
         Arayuz.Sutun(_gorunum, nameof(Firma.VergiNo), "Vergi No");
         Arayuz.Sutun(_gorunum, nameof(Firma.VergiDairesi), "Vergi Dairesi");
         Arayuz.Sutun(_gorunum, nameof(Firma.Telefon), "Telefon");
@@ -26,21 +27,14 @@ public class FirmaListesiForm : BaseForm, IYenilenebilir
         Arayuz.Sutun(_gorunum, nameof(Firma.OlusturmaTarihi), "Kayıt Tarihi", "d");
         _gorunum.DoubleClick += async (_, _) => await DuzenleAsync();
 
-        var aracCubugu = Arayuz.AracCubugu(
-            Arayuz.Buton("Yeni Firma", Ikonlar.Yeni, async (_, _) => await YeniAsync()),
+        var baslik = Arayuz.SayfaBasligi("Firmalar", "Fatura kesen tedarikçi firmaları yönetin.",
+            Arayuz.AnaButon("Yeni Firma", Ikonlar.Yeni, async (_, _) => await YeniAsync()),
             Arayuz.Buton("Düzenle", Ikonlar.Duzenle, async (_, _) => await DuzenleAsync()),
-            Arayuz.Buton("Sil", Ikonlar.Sil, async (_, _) => await SilAsync()),
-            Arayuz.Buton("Yenile", Ikonlar.Yenile, async (_, _) => await YenileAsync()));
+            Arayuz.Buton("Yenile", Ikonlar.Yenile, async (_, _) => await YenileAsync()),
+            Arayuz.TehlikeButonu("Sil", Ikonlar.Sil, async (_, _) => await SilAsync()));
 
-        // Sıra önemli: önce Fill olan grid, sonra Top olan araç çubuğu eklenir.
         Controls.Add(_grid);
-        Controls.Add(aracCubugu);
-    }
-
-    protected override async void OnShown(EventArgs e)
-    {
-        base.OnShown(e);
-        await YenileAsync();
+        Controls.Add(baslik);
     }
 
     public async Task YenileAsync()

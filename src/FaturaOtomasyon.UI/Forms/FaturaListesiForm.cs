@@ -1,34 +1,41 @@
 using System.Diagnostics;
 using DevExpress.Data;
+using DevExpress.Utils.Layout;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Grid;
 using FaturaOtomasyon.Business.Services;
 using FaturaOtomasyon.Entities.DTOs;
 using FaturaOtomasyon.Entities.Entities;
 using FaturaOtomasyon.Entities.Enums;
 using FaturaOtomasyon.UI.Base;
+using FaturaOtomasyon.UI.Kontroller;
 using FaturaOtomasyon.UI.Yardimcilar;
 
 namespace FaturaOtomasyon.UI.Forms;
 
 /// <summary>
 /// Faturaların listelendiği, filtrelendiği ve yönetildiği ana ekran.
-/// GridControl özellikleri: arama paneli, sütun filtreleri, gruplama, alt toplamlar,
-/// koşullu renklendirme (vadesi geçenler kırmızı) ve Excel'e aktarma.
+/// Yukarıdan aşağıya: başlık + işlem butonları, özet kartlar, filtre şeridi, liste.
 /// </summary>
 public class FaturaListesiForm : BaseForm, IYenilenebilir
 {
     private readonly GridControl _grid;
     private readonly GridView _gorunum;
+    private bool _ilkYuklemeYapildi;
+
+    // Özet kartlar
+    private readonly OzetKarti _kartSayi = new("Fatura", Ikonlar.FaturaListesi, Renkler.Mavi);
+    private readonly OzetKarti _kartToplam = new("Toplam Tutar", Ikonlar.Fatura, Renkler.Mor);
+    private readonly OzetKarti _kartOdenmemis = new("Ödenmemiş", Ikonlar.Onay, Renkler.Turuncu);
+    private readonly OzetKarti _kartGecmis = new("Vadesi Geçen", Ikonlar.Uyari, Renkler.Kirmizi);
 
     // Filtre kontrolleri
-    private readonly DateEdit _dtBaslangic = new() { Width = 110 };
-    private readonly DateEdit _dtBitis = new() { Width = 110 };
-    private readonly LookUpEdit _cmbFirma = new() { Width = 220 };
-    private readonly LookUpEdit _cmbKategori = new() { Width = 160 };
+    private readonly DateEdit _dtBaslangic = new() { Width = 135 };
+    private readonly DateEdit _dtBitis = new() { Width = 135 };
+    private readonly LookUpEdit _cmbFirma = new() { Width = 200 };
+    private readonly LookUpEdit _cmbKategori = new() { Width = 155 };
     private readonly ImageComboBoxEdit _cmbDurum = new() { Width = 120 };
 
     public FaturaListesiForm()
@@ -38,75 +45,78 @@ public class FaturaListesiForm : BaseForm, IYenilenebilir
         (_grid, _gorunum) = Arayuz.ListeOlustur();
         SutunlariOlustur();
         _gorunum.DoubleClick += async (_, _) => await DuzenleAsync();
-
         FiltreleriHazirla();
 
-        var filtreCubugu = Arayuz.AracCubugu(
-            Etiket("Tarih:"), _dtBaslangic, Etiket("–"), _dtBitis,
-            Etiket("Firma:"), _cmbFirma,
-            Etiket("Kategori:"), _cmbKategori,
-            Etiket("Durum:"), _cmbDurum,
-            Arayuz.Buton("Filtrele", Ikonlar.Filtre, async (_, _) => await YenileAsync()),
+        var baslik = Arayuz.SayfaBasligi("Faturalar", "Faturaları görüntüleyin, arayın, filtreleyin ve yönetin.",
+            Arayuz.AnaButon("Yeni Fatura", Ikonlar.Yeni, async (_, _) => await YeniAsync()),
+            Arayuz.Buton("Düzenle", Ikonlar.Duzenle, async (_, _) => await DuzenleAsync()),
+            Arayuz.Buton("Ödendi", Ikonlar.Onay, async (_, _) => await OdendiAsync()),
+            Arayuz.Buton("İptal Et", Ikonlar.Iptal, async (_, _) => await IptalEtAsync()),
+            Arayuz.Buton("Excel", Ikonlar.Excel, (_, _) => ExceleAktar()),
+            Arayuz.TehlikeButonu("Sil", Ikonlar.Sil, async (_, _) => await SilAsync()));
+
+        // Filtreler: seçim değişince liste kendiliğinden yenilenir, ayrı "Filtrele" butonuna gerek kalmaz.
+        var filtre = Arayuz.Serit(
+            Arayuz.Etiket("Filtre:"), _dtBaslangic, _dtBitis, _cmbFirma, _cmbKategori, _cmbDurum,
             Arayuz.Buton("Temizle", Ikonlar.FiltreTemizle, async (_, _) => await FiltreleriTemizleAsync()));
 
-        var islemCubugu = Arayuz.AracCubugu(
-            Arayuz.Buton("Yeni Fatura", Ikonlar.Yeni, async (_, _) => await YeniAsync()),
-            Arayuz.Buton("Düzenle", Ikonlar.Duzenle, async (_, _) => await DuzenleAsync()),
-            Arayuz.Buton("Sil", Ikonlar.Sil, async (_, _) => await SilAsync()),
-            Arayuz.Buton("Ödendi İşaretle", Ikonlar.Onay, async (_, _) => await OdendiAsync()),
-            Arayuz.Buton("İptal Et", Ikonlar.Iptal, async (_, _) => await IptalEtAsync()),
-            Arayuz.Buton("Excel'e Aktar", Ikonlar.Excel, (_, _) => ExceleAktar()),
-            Arayuz.Buton("Yenile", Ikonlar.Yenile, async (_, _) => await YenileAsync()));
-
-        // Dock sırası: Fill olan en önce, en üstte görünecek olan en son eklenir.
+        // Dock sırası: Fill olan en önce; Top olanlar ters sırayla (en son eklenen en üstte).
         Controls.Add(_grid);
-        Controls.Add(filtreCubugu);
-        Controls.Add(islemCubugu);
+        Controls.Add(filtre);
+        Controls.Add(KartlariOlustur());
+        Controls.Add(baslik);
     }
 
-    private static LabelControl Etiket(string yazi) =>
-        new() { Text = yazi, Padding = new Padding(0, 4, 0, 0) };
+    /// <summary>Dört özet kartı eşit genişlikte yan yana dizer (DevExpress TablePanel).</summary>
+    private Control KartlariOlustur()
+    {
+        var tablo = new TablePanel { Dock = DockStyle.Top, Height = 118, Padding = new Padding(0, 0, 0, 14) };
+        tablo.Rows.Add(new TablePanelRow(TablePanelEntityStyle.Relative, 100));
+        var kartlar = new[] { _kartSayi, _kartToplam, _kartOdenmemis, _kartGecmis };
+        for (int i = 0; i < kartlar.Length; i++)
+        {
+            tablo.Columns.Add(new TablePanelColumn(TablePanelEntityStyle.Relative, 25));
+            tablo.Controls.Add(kartlar[i]);
+            tablo.SetCell(kartlar[i], 0, i);
+        }
+        return tablo;
+    }
 
     // ================================================================== Liste
     private void SutunlariOlustur()
     {
         var g = _gorunum;
-        var colNo = Arayuz.Sutun(g, nameof(FaturaSatiri.FaturaNo), "Fatura No", genislik: 140);
-        Arayuz.Sutun(g, nameof(FaturaSatiri.FirmaUnvan), "Firma", genislik: 220);
-        Arayuz.Sutun(g, nameof(FaturaSatiri.KategoriAd), "Kategori");
-        Arayuz.Sutun(g, nameof(FaturaSatiri.FaturaTarihi), "Fatura Tarihi", "d");
-        Arayuz.Sutun(g, nameof(FaturaSatiri.SonOdemeTarihi), "Son Ödeme", "d");
-        Arayuz.Sutun(g, nameof(FaturaSatiri.AraToplam), "Ara Toplam", "n2");
-        Arayuz.Sutun(g, nameof(FaturaSatiri.KdvTutari), "KDV", "n2");
-        var colGenel = Arayuz.Sutun(g, nameof(FaturaSatiri.GenelToplam), "Genel Toplam", "n2");
-        Arayuz.Sutun(g, nameof(FaturaSatiri.ParaBirimi), "PB", genislik: 45);
-        Arayuz.Sutun(g, nameof(FaturaSatiri.Durum), "Durum");
-        var colUyari = Arayuz.Sutun(g, nameof(FaturaSatiri.UyariSayisi), "Uyarı", genislik: 50);
-        var colVade = Arayuz.Sutun(g, nameof(FaturaSatiri.VadeDurumu), "Vade Durumu");
+        var colNo = Arayuz.Sutun(g, nameof(FaturaSatiri.FaturaNo), "Fatura No", genislik: 150);
+        Arayuz.Sutun(g, nameof(FaturaSatiri.FirmaUnvan), "Firma", genislik: 230);
+        Arayuz.Sutun(g, nameof(FaturaSatiri.KategoriAd), "Kategori", genislik: 130);
+        Arayuz.Sutun(g, nameof(FaturaSatiri.FaturaTarihi), "Tarih", "d", 95);
+        Arayuz.Sutun(g, nameof(FaturaSatiri.SonOdemeTarihi), "Son Ödeme", "d", 95);
+        Arayuz.Sutun(g, nameof(FaturaSatiri.KdvTutari), "KDV", "n2", 90);
+        var colGenel = Arayuz.Sutun(g, nameof(FaturaSatiri.GenelToplam), "Genel Toplam", "n2", 120);
+        var colDurum = Arayuz.Sutun(g, nameof(FaturaSatiri.Durum), "Durum", genislik: 100);
+        var colVade = Arayuz.Sutun(g, nameof(FaturaSatiri.VadeDurumu), "Vade", genislik: 115);
+        var colUyari = Arayuz.Sutun(g, nameof(FaturaSatiri.UyariSayisi), "Uyarı", genislik: 60);
 
-        // Alt toplam satırı (footer): fatura sayısı ve toplam tutar.
+        colGenel.AppearanceCell.Font = new Font("Segoe UI Semibold", 9.75F);
+        colGenel.AppearanceCell.Options.UseFont = true;
+        foreach (var c in new[] { colDurum, colVade, colUyari })
+        {
+            c.AppearanceCell.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
+            c.AppearanceCell.Options.UseTextOptions = true;
+        }
+
+        // Alt toplam satırı
         g.OptionsView.ShowFooter = true;
         colNo.Summary.Add(SummaryItemType.Count, nameof(FaturaSatiri.FaturaNo), "{0} fatura");
         colGenel.Summary.Add(SummaryItemType.Sum, nameof(FaturaSatiri.GenelToplam), "{0:n2}");
 
-        // Koşullu biçimlendirme (Format Rules)
-        g.FormatRules.Add(Kural(colVade, "[VadeDurumu] = 'Vadesi geçti'", Color.Firebrick, tumSatir: true, kalin: true));
-        g.FormatRules.Add(Kural(colVade, "StartsWith([VadeDurumu], 'Son ')", Color.DarkOrange, tumSatir: true));
-        g.FormatRules.Add(Kural(colVade, "[Durum] = 'İptal'", Color.Gray, tumSatir: true));
-        g.FormatRules.Add(Kural(colUyari, "[UyariSayisi] > 0", Color.DarkOrange, tumSatir: false, kalin: true));
-    }
-
-    private static GridFormatRule Kural(GridColumn sutun, string ifade, Color renk, bool tumSatir, bool kalin = false)
-    {
-        var kural = new FormatConditionRuleExpression { Expression = ifade };
-        kural.Appearance.ForeColor = renk;
-        kural.Appearance.Options.UseForeColor = true;
-        if (kalin)
-        {
-            kural.Appearance.Font = new Font(DevExpress.Utils.AppearanceObject.DefaultFont, FontStyle.Bold);
-            kural.Appearance.Options.UseFont = true;
-        }
-        return new GridFormatRule { Column = sutun, ApplyToRow = tumSatir, Rule = kural };
+        // Koşullu biçimlendirme: durum ve vade hücreleri renkli "etiket" gibi görünür.
+        g.FormatRules.Add(Arayuz.RenkKurali(colDurum, "[Durum] = 'Ödendi'", Renkler.YesilZemin, Renkler.YesilYazi, kalin: true));
+        g.FormatRules.Add(Arayuz.RenkKurali(colDurum, "[Durum] = 'Onaylandı'", Renkler.MaviZemin, Renkler.MaviYazi, kalin: true));
+        g.FormatRules.Add(Arayuz.RenkKurali(colDurum, "[Durum] = 'İptal'", null, Renkler.Gri, ustuCizili: true, tumSatir: true));
+        g.FormatRules.Add(Arayuz.RenkKurali(colVade, "[VadeDurumu] = 'Vadesi geçti'", Renkler.KirmiziZemin, Renkler.KirmiziYazi, kalin: true));
+        g.FormatRules.Add(Arayuz.RenkKurali(colVade, "StartsWith([VadeDurumu], 'Son ')", Renkler.TuruncuZemin, Renkler.TuruncuYazi, kalin: true));
+        g.FormatRules.Add(Arayuz.RenkKurali(colUyari, "[UyariSayisi] > 0", Renkler.TuruncuZemin, Renkler.TuruncuYazi, kalin: true));
     }
 
     // ================================================================== Filtreler
@@ -128,12 +138,22 @@ public class FaturaListesiForm : BaseForm, IYenilenebilir
         foreach (var durum in Enum.GetValues<FaturaDurumu>())
             _cmbDurum.Properties.Items.Add(new ImageComboBoxItem(durum.Ad(), (int)durum));
 
-        // Boş tarih kutusu "tarih filtresi yok" demektir; kullanıcı silebilsin diye.
-        _dtBaslangic.Properties.AllowNullInput = DevExpress.Utils.DefaultBoolean.True;
-        _dtBitis.Properties.AllowNullInput = DevExpress.Utils.DefaultBoolean.True;
-        _dtBaslangic.Properties.NullValuePrompt = "Başlangıç";
-        _dtBitis.Properties.NullValuePrompt = "Bitiş";
+        // Boş tarih kutusu "tarih filtresi yok" demektir.
+        foreach (var tarih in new[] { _dtBaslangic, _dtBitis })
+            tarih.Properties.AllowNullInput = DevExpress.Utils.DefaultBoolean.True;
+        _dtBaslangic.Properties.NullValuePrompt = "Başlangıç tarihi";
+        _dtBitis.Properties.NullValuePrompt = "Bitiş tarihi";
+
+        // Herhangi bir filtre değişince listeyi yenile.
+        foreach (var editor in new BaseEdit[] { _dtBaslangic, _dtBitis, _cmbFirma, _cmbKategori, _cmbDurum })
+            editor.EditValueChanged += async (_, _) =>
+            {
+                if (!_filtreDegisiyor && _ilkYuklemeYapildi) await YenileAsync();
+            };
     }
+
+    // Filtreler kodla topluca değiştirilirken her biri için ayrı ayrı yenileme yapılmasın.
+    private bool _filtreDegisiyor;
 
     private FaturaFiltresi FiltreyiOku() => new()
     {
@@ -150,40 +170,90 @@ public class FaturaListesiForm : BaseForm, IYenilenebilir
         await YenileAsync();
     }
 
-    /// <summary>
-    /// Filtreleri "hepsi" durumuna getirir. Form ekrana geldikten SONRA da çağrılır;
-    /// çünkü DevExpress editörleri ilk gösterimde boş değeri bugünün tarihiyle doldurabiliyor.
-    /// </summary>
     private void FiltreleriSifirla()
     {
+        _filtreDegisiyor = true;
         _dtBaslangic.EditValue = null;
         _dtBitis.EditValue = null;
         _cmbFirma.EditValue = null;
         _cmbKategori.EditValue = null;
         _cmbDurum.SelectedIndex = 0;   // "Tümü"
+        _filtreDegisiyor = false;
     }
 
     // ================================================================== Veri
-    protected override async void OnShown(EventArgs e)
+    public async Task YenileAsync()
     {
-        base.OnShown(e);
-        FiltreleriSifirla();
-        await YenileAsync();
+        // İlk yüklemede filtreleri "hepsi" durumuna getir (kontroller ekrana geldikten sonra).
+        if (!_ilkYuklemeYapildi)
+        {
+            FiltreleriSifirla();
+            _ilkYuklemeYapildi = true;
+        }
+
+        // Yükleme sürerken yeni bir istek gelirse (ör. kullanıcı başka filtre seçti),
+        // aynı DbContext'i aynı anda iki kez kullanmamak için isteği sıraya alıyoruz.
+        if (_yukleniyor)
+        {
+            _tekrarGerekli = true;
+            return;
+        }
+
+        _yukleniyor = true;
+        try
+        {
+            do
+            {
+                _tekrarGerekli = false;
+                await ListeyiYukleAsync();
+            } while (_tekrarGerekli);
+        }
+        finally
+        {
+            _yukleniyor = false;
+        }
     }
 
-    public async Task YenileAsync()
+    private bool _yukleniyor;
+    private bool _tekrarGerekli;
+
+    private async Task ListeyiYukleAsync()
     {
         await GuvenliCalistirAsync(async () =>
         {
-            // Filtre listelerini de yenile (yeni firma eklenmiş olabilir); seçimi koru.
             var seciliFirma = _cmbFirma.EditValue;
+            _filtreDegisiyor = true;
             _cmbFirma.Properties.DataSource = await Servis<IFirmaService>().TumunuGetirAsync();
             _cmbFirma.EditValue = seciliFirma;
+            _filtreDegisiyor = false;
             _cmbKategori.Properties.DataSource ??= await Servis<IKategoriService>().TumunuGetirAsync();
 
             var faturalar = await Servis<IFaturaService>().ListeleAsync(FiltreyiOku());
-            _grid.DataSource = faturalar.Select(FaturaSatiri.Olustur).ToList();
+            var satirlar = faturalar.Select(FaturaSatiri.Olustur).ToList();
+            _grid.DataSource = satirlar;
+            _gorunum.BestFitColumns();   // Sütun genişliklerini içeriğe göre ayarla
+            KartlariGuncelle(satirlar);
         });
+    }
+
+    /// <summary>Özet kartlardaki sayıları listelenen faturalara göre hesaplar (LINQ).</summary>
+    private void KartlariGuncelle(List<FaturaSatiri> satirlar)
+    {
+        var gecerli = satirlar.Where(s => s.Durum != FaturaDurumu.Iptal.Ad()).ToList();
+        var odenmemis = gecerli.Where(s => s.Durum == FaturaDurumu.Onaylandi.Ad()).ToList();
+        var gecmis = odenmemis.Where(s => s.VadeDurumu == "Vadesi geçti").ToList();
+
+        _kartSayi.Deger = gecerli.Count.ToString("n0");
+        _kartSayi.AltYazi = $"{satirlar.Count - gecerli.Count} iptal edilmiş";
+
+        _kartToplam.Deger = $"₺{gecerli.Sum(s => s.GenelToplam):n2}";
+        _kartToplam.AltYazi = $"KDV: ₺{gecerli.Sum(s => s.KdvTutari):n2}";
+
+        _kartOdenmemis.Deger = $"₺{odenmemis.Sum(s => s.GenelToplam):n2}";
+        _kartOdenmemis.AltYazi = $"{odenmemis.Count} fatura ödeme bekliyor";
+
+        _kartGecmis.Deger = gecmis.Count.ToString("n0");
+        _kartGecmis.AltYazi = $"₺{gecmis.Sum(s => s.GenelToplam):n2} gecikmiş ödeme";
     }
 
     private FaturaSatiri? SeciliSatir => _gorunum.GetFocusedRow() as FaturaSatiri;
@@ -242,7 +312,7 @@ public class FaturaListesiForm : BaseForm, IYenilenebilir
 
         try
         {
-            _grid.ExportToXlsx(dialog.FileName);   // Ekranda görünen filtre ve gruplama aynen aktarılır.
+            _grid.ExportToXlsx(dialog.FileName);   // Ekrandaki filtre ve sıralama aynen aktarılır.
             if (Onayla("Dosya kaydedildi. Şimdi açılsın mı?", "Excel"))
                 Process.Start(new ProcessStartInfo(dialog.FileName) { UseShellExecute = true });
         }
@@ -273,25 +343,22 @@ public class FaturaListesiForm : BaseForm, IYenilenebilir
         public int UyariSayisi { get; init; }
         public string VadeDurumu { get; init; } = "";
 
-        public static FaturaSatiri Olustur(Fatura f)
+        public static FaturaSatiri Olustur(Fatura f) => new()
         {
-            return new FaturaSatiri
-            {
-                Id = f.Id,
-                FaturaNo = f.FaturaNo,
-                FirmaUnvan = f.Firma.Unvan,
-                KategoriAd = f.Kategori?.Ad,
-                FaturaTarihi = f.FaturaTarihi,
-                SonOdemeTarihi = f.SonOdemeTarihi,
-                AraToplam = f.AraToplam,
-                KdvTutari = f.KdvTutari,
-                GenelToplam = f.GenelToplam,
-                ParaBirimi = f.ParaBirimi,
-                Durum = f.Durum.Ad(),
-                UyariSayisi = f.Uyarilar.Count(u => !u.CozulduMu),
-                VadeDurumu = VadeHesapla(f)
-            };
-        }
+            Id = f.Id,
+            FaturaNo = f.FaturaNo,
+            FirmaUnvan = f.Firma.Unvan,
+            KategoriAd = f.Kategori?.Ad,
+            FaturaTarihi = f.FaturaTarihi,
+            SonOdemeTarihi = f.SonOdemeTarihi,
+            AraToplam = f.AraToplam,
+            KdvTutari = f.KdvTutari,
+            GenelToplam = f.GenelToplam,
+            ParaBirimi = f.ParaBirimi,
+            Durum = f.Durum.Ad(),
+            UyariSayisi = f.Uyarilar.Count(u => !u.CozulduMu),
+            VadeDurumu = VadeHesapla(f)
+        };
 
         private static string VadeHesapla(Fatura f)
         {
