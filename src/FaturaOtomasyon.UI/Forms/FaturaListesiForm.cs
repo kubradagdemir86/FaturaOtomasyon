@@ -63,23 +63,8 @@ public class FaturaListesiForm : BaseForm, IYenilenebilir
         // Dock sırası: Fill olan en önce; Top olanlar ters sırayla (en son eklenen en üstte).
         Controls.Add(_grid);
         Controls.Add(filtre);
-        Controls.Add(KartlariOlustur());
+        Controls.Add(Arayuz.KartSirasi(_kartSayi, _kartToplam, _kartOdenmemis, _kartGecmis));
         Controls.Add(baslik);
-    }
-
-    /// <summary>Dört özet kartı eşit genişlikte yan yana dizer (DevExpress TablePanel).</summary>
-    private Control KartlariOlustur()
-    {
-        var tablo = new TablePanel { Dock = DockStyle.Top, Height = 118, Padding = new Padding(0, 0, 0, 14) };
-        tablo.Rows.Add(new TablePanelRow(TablePanelEntityStyle.Relative, 100));
-        var kartlar = new[] { _kartSayi, _kartToplam, _kartOdenmemis, _kartGecmis };
-        for (int i = 0; i < kartlar.Length; i++)
-        {
-            tablo.Columns.Add(new TablePanelColumn(TablePanelEntityStyle.Relative, 25));
-            tablo.Controls.Add(kartlar[i]);
-            tablo.SetCell(kartlar[i], 0, i);
-        }
-        return tablo;
     }
 
     // ================================================================== Liste

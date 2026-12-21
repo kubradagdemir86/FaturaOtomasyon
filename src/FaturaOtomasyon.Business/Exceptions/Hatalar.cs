@@ -56,6 +56,13 @@ public class DogrulamaException : FaturaOtomasyonException
 }
 
 /// <summary>Aynı kayıt zaten var (veritabanındaki benzersiz indeks ihlali dahil).</summary>
+/// <summary>Belge okunamadığında (desteklenmeyen dosya, bozuk PDF, OCR kurulum sorunu vb.) fırlatılır.</summary>
+public class BelgeOkumaException : FaturaOtomasyonException
+{
+    public BelgeOkumaException(string mesaj) : base(mesaj) { }
+    public BelgeOkumaException(string mesaj, Exception icHata) : base(mesaj, icHata) { }
+}
+
 public class MukerrerKayitException : FaturaOtomasyonException
 {
     public MukerrerKayitException(string mesaj) : base(mesaj) { }

@@ -5,6 +5,17 @@
     <ProjectReference Include="..\FaturaOtomasyon.Entities\FaturaOtomasyon.Entities.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="PDFtoImage" Version="6.1.0" />
+    <PackageReference Include="Tesseract" Version="5.2.0" />
+  </ItemGroup>
+
+  <!-- Tesseract Türkçe dil dosyası: derlemede çıktı klasörüne (bin/.../tessdata) kopyalanır. -->
+  <ItemGroup>
+    <None Update="tessdata\tur.traineddata" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
