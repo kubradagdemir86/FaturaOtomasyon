@@ -52,13 +52,22 @@ public class TutarTutarliligiKurali : DogrulamaKuraliBase
         if (f.GenelToplam <= 0) yield break; // Zaten ZorunluAlanKurali yakalıyor.
 
         var beklenen = f.AraToplam + f.KdvTutari;
-        var fark = Math.Abs(beklenen - f.GenelToplam);
+        var fark = f.GenelToplam - beklenen;
 
-        if (fark > Tolerans)
-            yield return Hata(UyariTuru.Tutarsizlik,
+        // Fark kaydı ENGELLEMEZ, yalnızca uyarır: bazı gerçek faturalarda toplam bilerek tutmaz.
+        //  - Fark artıysa: KDV dışında ek vergi olabilir (ör. iletişim faturalarındaki ÖİV).
+        //  - Fark eksiyse: KDV tevkifatı ya da indirim olabilir.
+        if (Math.Abs(fark) > Tolerans)
+        {
+            var olasiSebep = fark > 0
+                ? "Faturada ÖİV gibi ek bir vergi olabilir"
+                : "Faturada KDV tevkifatı veya indirim olabilir";
+            yield return Uyari(UyariTuru.Tutarsizlik,
                 $"Ara toplam ({f.AraToplam:N2}) + KDV ({f.KdvTutari:N2}) = {beklenen:N2}, " +
-                $"ancak genel toplam {f.GenelToplam:N2}. Fark: {fark:N2}",
+                $"ancak genel toplam {f.GenelToplam:N2}. Fark: {Math.Abs(fark):N2}. " +
+                $"{olasiSebep}; lütfen faturadan kontrol edin.",
                 nameof(f.GenelToplam));
+        }
     }
 }
 

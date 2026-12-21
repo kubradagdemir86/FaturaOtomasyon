@@ -123,6 +123,12 @@ public class FaturaDuzenleForm : BaseForm
         }
 
         _dtFaturaTarihi.EditValue = DateTime.Today;
+
+        // Son ödeme tarihi isteğe bağlı: boş bırakılabilmeli ve başlangıçta boş gelmeli.
+        // (DevExpress DateEdit, açıkça null verilmezse bugünün tarihini gösterebiliyor.)
+        _dtSonOdeme.Properties.AllowNullInput = DefaultBoolean.True;
+        _dtSonOdeme.Properties.NullValuePrompt = "Yok (isteğe bağlı)";
+        _dtSonOdeme.EditValue = null;
     }
 
     private void KalemListesiniHazirla()
@@ -205,12 +211,23 @@ public class FaturaDuzenleForm : BaseForm
         var ara = tutarGrubu.AddItem("Ara Toplam", _txtAraToplam);
         var kdv = tutarGrubu.AddItem("KDV Tutarı", _txtKdv, ara, InsertType.Right);
         var genel = tutarGrubu.AddItem("Genel Toplam *", _txtGenelToplam, kdv, InsertType.Right);
-        var btnHesapla = Arayuz.Buton("Ara + KDV → Genel", Ikonlar.Onay, (_, _) =>
-            _txtGenelToplam.EditValue = _txtAraToplam.Value + _txtKdv.Value);
-        SabitGenislik(tutarGrubu.AddItem(string.Empty, btnHesapla, genel, InsertType.Right), 190);
+        var ipucu = new LabelControl
+        {
+            Text = "Herhangi ikisini yazın, üçüncüsü otomatik hesaplanır.\n" +
+                   "Hesaplanan kutu italik görünür. Üçünü de yazarsanız program kontrol eder.",
+            AutoSizeMode = LabelAutoSizeMode.Vertical
+        };
+        ipucu.Appearance.ForeColor = DevExpress.LookAndFeel.DXSkinColors.ForeColors.DisabledText;
+        ipucu.Appearance.Options.UseForeColor = true;
+        var ipucuItem = tutarGrubu.AddItem(string.Empty, ipucu, genel, InsertType.Right);
+        Etiketsiz(ipucuItem);
+        ipucuItem.SizeConstraintsType = SizeConstraintsType.Custom;
+        ipucuItem.MinSize = new Size(260, 40);
+        ipucuItem.MaxSize = new Size(300, 0);
         foreach (var item in new[] { ara, kdv, genel }) item.TextLocation = DevExpress.Utils.Locations.Top;
         _txtGenelToplam.Properties.Appearance.Font = new Font("Segoe UI Semibold", 11F);
         _txtGenelToplam.Properties.Appearance.Options.UseFont = true;
+        TutarKutulariniBagla();
 
         // --- Sekmeler: Kalemler / Kontrol Sonuçları / Notlar ---
         // TabbedControlGroup: aynı alanı birden fazla içerik için sekmelerle paylaşır; pencere kalabalıklaşmaz.
@@ -244,6 +261,75 @@ public class FaturaDuzenleForm : BaseForm
     }
 
     private static void Etiketsiz(LayoutControlItem item) => item.TextVisible = false;
+
+    // ================================================================== Tutar kutuları
+    // "Herhangi ikisini yaz, üçüncüsü hesaplansın" mantığı TutarTamamlayici sınıfında;
+    // burada yalnızca ekran kutularıyla o sınıf arasında bağlantı kuruluyor.
+    private readonly TutarTamamlayici _tutarlar = new();
+    private bool _tutarYaziliyor;   // Kodla değer yazarken olayların "kullanıcı yazdı" sanılmaması için.
+
+    private Dictionary<TutarAlani, CalcEdit> TutarKutulari => new()
+    {
+        [TutarAlani.AraToplam] = _txtAraToplam,
+        [TutarAlani.Kdv] = _txtKdv,
+        [TutarAlani.GenelToplam] = _txtGenelToplam
+    };
+
+    private void TutarKutulariniBagla()
+    {
+        foreach (var (alan, kutu) in TutarKutulari)
+        {
+            kutu.EditValueChanged += (_, _) =>
+            {
+                if (_tutarYaziliyor) return;
+                _tutarlar.KullaniciDegistirdi(alan, kutu.Value);
+                EksikTutariHesapla();
+            };
+        }
+        TutarGorunumunuGuncelle();
+    }
+
+    private void EksikTutariHesapla()
+    {
+        if (_tutarlar.Hesapla(_txtAraToplam.Value, _txtKdv.Value, _txtGenelToplam.Value) is { } sonuc)
+            TutarlariYaz(() => TutarKutulari[sonuc.Alan].EditValue = sonuc.Deger);
+        TutarGorunumunuGuncelle();
+    }
+
+    /// <summary>Kutulara kodla değer yazar; bu sırada "kullanıcı değiştirdi" olayı işlenmez.</summary>
+    private void TutarlariYaz(Action yaz)
+    {
+        _tutarYaziliyor = true;
+        try { yaz(); }
+        finally { _tutarYaziliyor = false; }
+    }
+
+    /// <summary>Program tarafından hesaplanan kutuyu italik ve soluk gösterir.</summary>
+    private void TutarGorunumunuGuncelle()
+    {
+        foreach (var (alan, kutu) in TutarKutulari)
+        {
+            var otomatik = !_tutarlar.ElleGirildiMi(alan);
+            var temel = kutu.Properties.Appearance.Font;
+            kutu.Properties.Appearance.Font = new Font(temel, otomatik ? FontStyle.Italic : FontStyle.Regular);
+            kutu.Properties.Appearance.Options.UseFont = true;
+            kutu.Properties.Appearance.ForeColor = otomatik ? Renkler.Mavi : Color.Empty;
+            kutu.Properties.Appearance.Options.UseForeColor = otomatik;
+            kutu.ToolTip = otomatik ? "Otomatik hesaplandı. Değiştirmek için üzerine yazabilirsiniz." : null;
+        }
+    }
+
+    /// <summary>
+    /// Kayıtlı fatura açılınca: tutarlar birbirini tutuyorsa genel toplam "hesaplanmış" kabul edilir
+    /// (ara toplam ya da KDV değişince güncellenir); tutmuyorsa üçü de elle girilmiş sayılır.
+    /// </summary>
+    private void TutarDurumunuBelirle(decimal ara, decimal kdv, decimal genel)
+    {
+        if (genel == 0) _tutarlar.Ayarla();
+        else if (Math.Abs(ara + kdv - genel) <= 0.01m) _tutarlar.Ayarla(TutarAlani.AraToplam, TutarAlani.Kdv);
+        else _tutarlar.Ayarla(TutarAlani.AraToplam, TutarAlani.Kdv, TutarAlani.GenelToplam);
+        TutarGorunumunuGuncelle();
+    }
 
     /// <summary>Butonların gereğinden fazla genişlemesini engeller.</summary>
     private static void SabitGenislik(LayoutControlItem item, int genislik)
@@ -292,9 +378,13 @@ public class FaturaDuzenleForm : BaseForm
         _dtFaturaTarihi.EditValue = _fatura.FaturaTarihi;
         _dtSonOdeme.EditValue = _fatura.SonOdemeTarihi;
         _cmbParaBirimi.EditValue = _fatura.ParaBirimi;
-        _txtAraToplam.EditValue = _fatura.AraToplam;
-        _txtKdv.EditValue = _fatura.KdvTutari;
-        _txtGenelToplam.EditValue = _fatura.GenelToplam;
+        TutarlariYaz(() =>
+        {
+            _txtAraToplam.EditValue = _fatura.AraToplam;
+            _txtKdv.EditValue = _fatura.KdvTutari;
+            _txtGenelToplam.EditValue = _fatura.GenelToplam;
+        });
+        TutarDurumunuBelirle(_fatura.AraToplam, _fatura.KdvTutari, _fatura.GenelToplam);
         _txtNotlar.Text = _fatura.Notlar;
 
         _kalemler.Clear();
@@ -360,9 +450,13 @@ public class FaturaDuzenleForm : BaseForm
             return;
         }
         _fatura.ToplamlariKalemlerdenHesapla();
-        _txtAraToplam.EditValue = _fatura.AraToplam;
-        _txtKdv.EditValue = _fatura.KdvTutari;
-        _txtGenelToplam.EditValue = _fatura.GenelToplam;
+        TutarlariYaz(() =>
+        {
+            _txtAraToplam.EditValue = _fatura.AraToplam;
+            _txtKdv.EditValue = _fatura.KdvTutari;
+            _txtGenelToplam.EditValue = _fatura.GenelToplam;
+        });
+        TutarDurumunuBelirle(_fatura.AraToplam, _fatura.KdvTutari, _fatura.GenelToplam);
     }
 
     private async Task KontrolEtAsync()
