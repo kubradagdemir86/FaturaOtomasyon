@@ -70,6 +70,8 @@ public static class Grafikler
         cizim.DefaultPane.BorderVisible = false;
         cizim.AxisX.Reverse = yatay;                             // Yatayda en büyük değer en üstte
         cizim.AxisX.Tickmarks.Visible = cizim.AxisX.Tickmarks.MinorVisible = false;
+        cizim.AxisX.QualitativeScaleOptions.AutoGrid = false;    // Hiçbir ay / kategori adı atlanmasın
+        cizim.AxisX.QualitativeScaleOptions.GridSpacing = 1;
         cizim.AxisY.Visibility = DefaultBoolean.False;           // Değerler çubuklarda yazıyor
         cizim.AxisY.GridLines.Visible = false;
         cizim.AxisY.WholeRange.AlwaysShowZeroLevel = true;       // Çubuklar her zaman 0'dan başlar

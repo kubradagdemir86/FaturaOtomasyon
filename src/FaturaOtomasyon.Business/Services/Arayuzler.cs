@@ -24,6 +24,15 @@ public interface IKategoriService
     Task SilAsync(int id);
 }
 
+public interface IOrnekVeriService
+{
+    /// <summary>Son 8 ay için uydurma faturalar ekler; eklenen fatura sayısını döndürür.</summary>
+    Task<int> YukleAsync();
+
+    /// <summary>Yalnızca örnek kayıtları siler; silinen fatura sayısını döndürür.</summary>
+    Task<int> SilAsync();
+}
+
 public interface IRaporService
 {
     Task<FaturaRaporu> GunlukAsync(DateTime gun);

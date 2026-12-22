@@ -32,11 +32,11 @@ public class FaturaListesiForm : BaseForm, IYenilenebilir
     private readonly OzetKarti _kartGecmis = new("Vadesi Geçen", Ikonlar.Uyari, Renkler.Kirmizi);
 
     // Filtre kontrolleri
-    private readonly DateEdit _dtBaslangic = new() { Width = 135 };
-    private readonly DateEdit _dtBitis = new() { Width = 135 };
-    private readonly LookUpEdit _cmbFirma = new() { Width = 200 };
-    private readonly LookUpEdit _cmbKategori = new() { Width = 155 };
-    private readonly ImageComboBoxEdit _cmbDurum = new() { Width = 120 };
+    private readonly DateEdit _dtBaslangic = new() { Width = 125 };
+    private readonly DateEdit _dtBitis = new() { Width = 125 };
+    private readonly LookUpEdit _cmbFirma = new() { Width = 165 };
+    private readonly LookUpEdit _cmbKategori = new() { Width = 145 };
+    private readonly ImageComboBoxEdit _cmbDurum = new() { Width = 105 };
 
     public FaturaListesiForm()
     {
@@ -125,7 +125,10 @@ public class FaturaListesiForm : BaseForm, IYenilenebilir
 
         // Boş tarih kutusu "tarih filtresi yok" demektir.
         foreach (var tarih in new[] { _dtBaslangic, _dtBitis })
+        {
             tarih.Properties.AllowNullInput = DevExpress.Utils.DefaultBoolean.True;
+            tarih.Properties.ShowNullValuePrompt = ShowNullValuePromptOptions.NullValue | ShowNullValuePromptOptions.EditorFocused;
+        }
         _dtBaslangic.Properties.NullValuePrompt = "Başlangıç tarihi";
         _dtBitis.Properties.NullValuePrompt = "Bitiş tarihi";
 

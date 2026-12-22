@@ -2,6 +2,8 @@ using DevExpress.XtraBars;
 using DevExpress.XtraBars.Alerter;
 using DevExpress.XtraBars.FluentDesignSystem;
 using DevExpress.XtraBars.Navigation;
+using DevExpress.XtraEditors;
+using DevExpress.XtraSplashScreen;
 using FaturaOtomasyon.Business.Services;
 using FaturaOtomasyon.Entities.DTOs;
 using FaturaOtomasyon.Entities.Enums;
@@ -71,10 +73,16 @@ public class AnaForm : FluentDesignForm
         var tanimGrubu = Grup("Tanımlar",
             Oge("Firmalar", Ikonlar.Firma, () => EkranGosterAsync<FirmaListesiForm>()));
 
+        var ornekGrubu = Grup("Örnek Veriler",
+            Oge("Örnek Verileri Yükle", Ikonlar.Yeni, () => OrnekVeriAsync(yukle: true)),
+            Oge("Örnek Verileri Sil", Ikonlar.Sil, () => OrnekVeriAsync(yukle: false)));
+        ornekGrubu.Expanded = false;   // Nadiren kullanılır; kapalı başlasın
+
         _menu.Elements.Add(genelGrubu);
         _menu.Elements.Add(faturaGrubu);
         _menu.Elements.Add(belgeGrubu);
         _menu.Elements.Add(tanimGrubu);
+        _menu.Elements.Add(ornekGrubu);
 
         // Menüde bir öğeye tıklanınca, öğenin Tag'inde sakladığımız işlemi çalıştır.
         _menu.ElementClick += async (_, e) =>
@@ -140,6 +148,30 @@ public class AnaForm : FluentDesignForm
         // Her gösterimde yenile: başka ekranda yapılan değişiklik burada da görünsün.
         if (ekran is IYenilenebilir yenilenebilir)
             await yenilenebilir.YenileAsync();
+    }
+
+    /// <summary>Sunum için uydurma faturaları yükler ya da siler. Kullanıcının kendi kayıtlarına dokunmaz.</summary>
+    private async Task OrnekVeriAsync(bool yukle)
+    {
+        var soru = yukle
+            ? "Son 8 ay için uydurma faturalar ve firmalar eklenecek. Sonra tek tıkla silebilirsiniz. Devam edilsin mi?"
+            : "Yalnızca örnek faturalar ve firmalar silinecek; kendi kayıtlarınız kalacak. Devam edilsin mi?";
+        if (XtraMessageBox.Show(this, soru, "Örnek Veriler", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            return;
+
+        int adet;
+        var bekleme = SplashScreenManager.ShowOverlayForm(this);
+        try
+        {
+            using var kapsam = Program.Servisler.CreateScope();
+            var servis = kapsam.ServiceProvider.GetRequiredService<IOrnekVeriService>();
+            adet = yukle ? await servis.YukleAsync() : await servis.SilAsync();
+        }
+        finally { SplashScreenManager.CloseOverlayForm(bekleme); }
+
+        await AcikEkranlariYenileAsync();
+        XtraMessageBox.Show(this, $"{adet} örnek fatura {(yukle ? "eklendi" : "silindi")}.", "Örnek Veriler",
+            MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private async Task YeniFaturaAsync()
