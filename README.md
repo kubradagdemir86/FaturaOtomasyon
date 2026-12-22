@@ -5,6 +5,8 @@ veritabanına kaydeden ve raporlayan Windows masaüstü uygulaması. Üniversite
 
 ![Özet ekranı](docs/ekranlar/ozet.png)
 
+**[Proje raporu (PDF)](docs/Donem_Projesi_Raporu_230541035.pdf)**
+
 ## Neler yapar?
 
 - **Belgeden fatura ekleme:** PDF metnini doğrudan, taranmış belgeleri OCR ile okur; Gemini ile firma, fatura no,
