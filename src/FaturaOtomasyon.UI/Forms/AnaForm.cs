@@ -57,6 +57,10 @@ public class AnaForm : FluentDesignForm
         _menu.ViewType = AccordionControlViewType.Standard;
         _menu.AllowItemSelection = true;
 
+        var genelGrubu = Grup("Genel",
+            Oge("Özet", Ikonlar.Ozet, () => EkranGosterAsync<OzetForm>()),
+            Oge("Raporlar", Ikonlar.Rapor, () => EkranGosterAsync<RaporForm>()));
+
         var faturaGrubu = Grup("Faturalar",
             Oge("Fatura Listesi", Ikonlar.FaturaListesi, () => EkranGosterAsync<FaturaListesiForm>()),
             Oge("Yeni Fatura (Elle)", Ikonlar.Yeni, YeniFaturaAsync));
@@ -67,6 +71,7 @@ public class AnaForm : FluentDesignForm
         var tanimGrubu = Grup("Tanımlar",
             Oge("Firmalar", Ikonlar.Firma, () => EkranGosterAsync<FirmaListesiForm>()));
 
+        _menu.Elements.Add(genelGrubu);
         _menu.Elements.Add(faturaGrubu);
         _menu.Elements.Add(belgeGrubu);
         _menu.Elements.Add(tanimGrubu);
@@ -116,7 +121,6 @@ public class AnaForm : FluentDesignForm
     /// </summary>
     private async Task EkranGosterAsync<T>() where T : Form, new()
     {
-        bool yeni = false;
         if (!_ekranlar.TryGetValue(typeof(T), out var ekran) || ekran.IsDisposed)
         {
             // Bir formu başka bir kontrolün içine yerleştirmek için "TopLevel = false" yapılır.
@@ -129,12 +133,12 @@ public class AnaForm : FluentDesignForm
             _icerik.Controls.Add(ekran);
             _ekranlar[typeof(T)] = ekran;
             ekran.Show();
-            yeni = true;
         }
 
         ekran.BringToFront();
 
-        if (yeni && ekran is IYenilenebilir yenilenebilir)
+        // Her gösterimde yenile: başka ekranda yapılan değişiklik burada da görünsün.
+        if (ekran is IYenilenebilir yenilenebilir)
             await yenilenebilir.YenileAsync();
     }
 

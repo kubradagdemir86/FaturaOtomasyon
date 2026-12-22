@@ -38,6 +38,7 @@ public static class IsKatmaniKayitlari
         services.AddSingleton<IFaturaAlanCikarici, KuralTabanliAlanCikarici>();
 
         // Servisler
+        services.AddScoped<IRaporService, RaporService>();
         services.AddScoped<IBelgeAnalizService, BelgeAnalizService>();
         services.AddScoped<IFirmaService, FirmaService>();
         services.AddScoped<IKategoriService, KategoriService>();
