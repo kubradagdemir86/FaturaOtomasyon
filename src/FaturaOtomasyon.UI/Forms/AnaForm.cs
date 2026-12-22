@@ -62,7 +62,7 @@ public class AnaForm : FluentDesignForm
             Oge("Yeni Fatura (Elle)", Ikonlar.Yeni, YeniFaturaAsync));
 
         var belgeGrubu = Grup("Belgeler",
-            Oge("Belge Oku (OCR)", Ikonlar.Belge, () => EkranGosterAsync<BelgeOkuForm>()));
+            Oge("Belgeden Fatura Ekle", Ikonlar.Belge, () => EkranGosterAsync<BelgeOkuForm>()));
 
         var tanimGrubu = Grup("Tanımlar",
             Oge("Firmalar", Ikonlar.Firma, () => EkranGosterAsync<FirmaListesiForm>()));

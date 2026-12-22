@@ -35,5 +35,6 @@ public interface IFaturaRepository : IRepository<Fatura>
 
 public interface IBelgeRepository : IRepository<Belge>
 {
-    Task<bool> HashVarMiAsync(string dosyaHash);
+    /// <summary>Aynı içerikteki belgeyi, bağlı olduğu faturayla birlikte getirir (yoksa null).</summary>
+    Task<Belge?> HashIleGetirAsync(string dosyaHash);
 }

@@ -1,6 +1,7 @@
 using FaturaOtomasyon.Business.BelgeIsleme;
 using FaturaOtomasyon.Business.Dogrulama;
 using FaturaOtomasyon.Business.Services;
+using FaturaOtomasyon.Business.YapayZeka;
 using FaturaOtomasyon.DataAccess;
 using FaturaOtomasyon.DataAccess.Context;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,7 @@ namespace FaturaOtomasyon.Business;
 public static class IsKatmaniKayitlari
 {
     public static IServiceCollection AddIsKatmani(this IServiceCollection services, string baglantiCumlesi,
-        OcrAyarlari? ocrAyarlari = null)
+        OcrAyarlari? ocrAyarlari = null, GeminiAyarlari? geminiAyarlari = null, BelgeDeposuAyarlari? depoAyarlari = null)
     {
         services.AddVeriErisim(baglantiCumlesi);
 
@@ -27,7 +28,17 @@ public static class IsKatmaniKayitlari
         services.AddSingleton<IMetinCikarici, GoruntuOcrCikarici>();
         services.AddSingleton<IBelgeOkuyucu, BelgeOkuyucu>();
 
+        services.AddSingleton(depoAyarlari ?? new BelgeDeposuAyarlari(BelgeDeposuAyarlari.VarsayilanKlasor));
+        services.AddSingleton<BelgeDeposu>();
+
+        // Alan çıkarma (Aşama 6): önce Gemini, olmazsa kural tabanlı yedek.
+        services.AddSingleton(geminiAyarlari ?? new GeminiAyarlari());
+        services.AddSingleton(_ => new HttpClient { Timeout = TimeSpan.FromSeconds(45) });
+        services.AddSingleton<IFaturaAlanCikarici, GeminiAlanCikarici>();
+        services.AddSingleton<IFaturaAlanCikarici, KuralTabanliAlanCikarici>();
+
         // Servisler
+        services.AddScoped<IBelgeAnalizService, BelgeAnalizService>();
         services.AddScoped<IFirmaService, FirmaService>();
         services.AddScoped<IKategoriService, KategoriService>();
         services.AddScoped<IFaturaService, FaturaService>();

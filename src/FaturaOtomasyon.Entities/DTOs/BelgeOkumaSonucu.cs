@@ -4,7 +4,7 @@ namespace FaturaOtomasyon.Entities.DTOs;
 
 /// <summary>
 /// Bir belgeden (PDF / JPG / PNG) metin çıkarma işleminin sonucu.
-/// Arayüz bu bilgileri gösterir; sonraki aşamada metin yapay zekâya gönderilecek.
+/// Metin yapay zekâya gönderilir; fatura onaylanınca dosyanın kendisi (Icerik) belge deposuna yazılır.
 /// </summary>
 public class BelgeOkumaSonucu
 {
@@ -14,6 +14,9 @@ public class BelgeOkumaSonucu
 
     /// <summary>Dosyanın SHA-256 özeti. Aynı dosya ikinci kez yüklenirse bu değer aynı olur (mükerrer belge kontrolü).</summary>
     public string DosyaHash { get; init; } = "";
+
+    /// <summary>Dosyanın baytları. Kaynak dosya sonradan silinse bile okunan belge kaydedilebilir.</summary>
+    public byte[] Icerik { get; init; } = Array.Empty<byte>();
 
     /// <summary>Belgeden çıkarılan ham metin.</summary>
     public string Metin { get; init; } = "";

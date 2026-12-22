@@ -10,6 +10,8 @@ namespace FaturaOtomasyon.Business.Exceptions;
 //           ├── KayitBulunamadiException
 //           ├── IsKuraliException
 //           ├── DogrulamaException
+//           ├── BelgeOkumaException
+//           ├── YapayZekaException
 //           └── MukerrerKayitException
 //
 // Arayüz katmanı "catch (FaturaOtomasyonException ex)" diyerek hepsini tek yerde yakalayabilir
@@ -55,7 +57,6 @@ public class DogrulamaException : FaturaOtomasyonException
     }
 }
 
-/// <summary>Aynı kayıt zaten var (veritabanındaki benzersiz indeks ihlali dahil).</summary>
 /// <summary>Belge okunamadığında (desteklenmeyen dosya, bozuk PDF, OCR kurulum sorunu vb.) fırlatılır.</summary>
 public class BelgeOkumaException : FaturaOtomasyonException
 {
@@ -63,6 +64,14 @@ public class BelgeOkumaException : FaturaOtomasyonException
     public BelgeOkumaException(string mesaj, Exception icHata) : base(mesaj, icHata) { }
 }
 
+/// <summary>Yapay zekâ servisi kullanılamadığında (anahtar, kota, bağlantı...) fırlatılır; yedek yönteme geçilir.</summary>
+public class YapayZekaException : FaturaOtomasyonException
+{
+    public YapayZekaException(string mesaj) : base(mesaj) { }
+    public YapayZekaException(string mesaj, Exception icHata) : base(mesaj, icHata) { }
+}
+
+/// <summary>Aynı kayıt zaten var (veritabanındaki benzersiz indeks ihlali dahil).</summary>
 public class MukerrerKayitException : FaturaOtomasyonException
 {
     public MukerrerKayitException(string mesaj) : base(mesaj) { }

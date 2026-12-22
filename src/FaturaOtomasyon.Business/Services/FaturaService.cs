@@ -1,3 +1,4 @@
+using FaturaOtomasyon.Business.BelgeIsleme;
 using FaturaOtomasyon.Business.Dogrulama;
 using FaturaOtomasyon.Business.Exceptions;
 using FaturaOtomasyon.Business.Yardimcilar;
@@ -14,14 +15,20 @@ public class FaturaService : IFaturaService
     private readonly IFaturaRepository _faturaRepository;
     private readonly IFirmaRepository _firmaRepository;
     private readonly FaturaDogrulayici _dogrulayici;
+    private readonly IBelgeRepository _belgeRepository;
+    private readonly BelgeDeposu _belgeDeposu;
 
     public FaturaService(IFaturaRepository faturaRepository,
                          IFirmaRepository firmaRepository,
-                         FaturaDogrulayici dogrulayici)
+                         FaturaDogrulayici dogrulayici,
+                         IBelgeRepository belgeRepository,
+                         BelgeDeposu belgeDeposu)
     {
         _faturaRepository = faturaRepository;
         _firmaRepository = firmaRepository;
         _dogrulayici = dogrulayici;
+        _belgeRepository = belgeRepository;
+        _belgeDeposu = belgeDeposu;
     }
 
     public Task<List<Fatura>> ListeleAsync(FaturaFiltresi filtre) =>
@@ -79,6 +86,40 @@ public class FaturaService : IFaturaService
         return rapor;
     }
 
+    public async Task<DogrulamaRaporu> BelgeyleKaydetAsync(Fatura fatura, BelgeIslemeSonucu islem)
+    {
+        await _belgeRepository.MukerrerseHataVerAsync(islem.Okuma.DosyaHash);
+
+        // Hatalı faturanın dosyası diske hiç kopyalanmasın diye önce doğrula.
+        var rapor = await DogrulaAsync(fatura);
+        if (rapor.HataVarMi)
+            throw new DogrulamaException(rapor);
+
+        var yol = await _belgeDeposu.YazAsync(islem.Okuma);
+        try
+        {
+            // İlk deneme veritabanı hatasıyla bittiyse belge nesnesi zaten eklidir; ikinci kez oluşturma.
+            fatura.Belge ??= new Belge
+            {
+                OrijinalDosyaAdi = islem.Okuma.DosyaAdi,
+                BelgeTuru = islem.Okuma.BelgeTuru,
+                DosyaBoyutu = islem.Okuma.DosyaBoyutu,
+                DosyaHash = islem.Okuma.DosyaHash,
+                HamMetin = islem.Okuma.Metin,
+                OcrKullanildiMi = islem.Okuma.OcrKullanildiMi,
+                Analizler = islem.Analizler.ToList()
+            };
+            fatura.Belge.KayitYolu = yol;
+            // Fatura, belge ve analizler tek bir işlemde yazılır: ya hepsi kaydolur ya hiçbiri.
+            return await KaydetAsync(fatura);
+        }
+        catch
+        {
+            _belgeDeposu.Sil(yol);   // Kayıt olmadıysa diskte sahipsiz dosya bırakma.
+            throw;
+        }
+    }
+
     public async Task SilAsync(int id)
     {
         var fatura = await DetayGetirAsync(id);
@@ -89,11 +130,7 @@ public class FaturaService : IFaturaService
 
         // Veritabanı silindikten SONRA diskteki dosyayı sil.
         // Dosya silinemezse (açık olabilir) bu kritik değil; işlemi bozmuyoruz.
-        if (!string.IsNullOrEmpty(dosyaYolu) && File.Exists(dosyaYolu))
-        {
-            try { File.Delete(dosyaYolu); }
-            catch (IOException) { /* Dosya kullanımda; sonra elle silinebilir. */ }
-        }
+        _belgeDeposu.Sil(dosyaYolu);
     }
 
     public Task OdendiIsaretleAsync(int id) => DurumDegistirAsync(id, f => f.OdendiOlarakIsaretle());

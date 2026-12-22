@@ -82,6 +82,7 @@ public class BelgeOkuyucu : IBelgeOkuyucu
             BelgeTuru = tur,
             DosyaBoyutu = dosya.Length,
             DosyaHash = hash,
+            Icerik = icerik,
             // Tesseract satır sonu olarak "\n" kullanır; Windows kutuları "\r\n" bekler.
             Metin = sonuc.Metin.ReplaceLineEndings(),
             OcrKullanildiMi = sonuc.OcrKullanildi,

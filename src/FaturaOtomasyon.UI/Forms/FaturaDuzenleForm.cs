@@ -19,13 +19,17 @@ namespace FaturaOtomasyon.UI.Forms;
 
 /// <summary>
 /// Fatura ekleme / güncelleme penceresi.
-/// İleride (Aşama 7) belgeden okunan bilgiler de bu formda kullanıcının onayına sunulacak.
+/// Belgeden okunan bilgiler de bu formda kullanıcının onayına sunulur: solda belge, sağda dolu kutular.
 /// </summary>
 public class FaturaDuzenleForm : BaseForm
 {
     private readonly int _faturaId;
     private Fatura _fatura = new();
     private List<Firma> _firmalar = new();
+
+    // Yalnızca belgeden oluşturulan faturalarda dolu.
+    private readonly BelgeIslemeSonucu? _belge;
+    private Firma? _onerilenFirma;          // Belgede okunan ama henüz kayıtlı olmayan firma (Id = 0)
 
     // ---- Kontroller ----
     private readonly SearchLookUpEdit _cmbFirma = new();
@@ -84,6 +88,23 @@ public class FaturaDuzenleForm : BaseForm
             [nameof(Fatura.KdvTutari)] = _txtKdv,
             [nameof(Fatura.GenelToplam)] = _txtGenelToplam,
         };
+    }
+
+    /// <summary>Okunmuş bir belgeden yeni fatura: kutular yapay zekânın önerisiyle dolu açılır.</summary>
+    public FaturaDuzenleForm(BelgeIslemeSonucu belge) : this()
+    {
+        _belge = belge;
+        _fatura = belge.TaslakOlustur();
+        Text = $"Belgeden Fatura: {belge.Okuma.DosyaAdi}";
+        Size = new Size(1560, 860);
+
+        var onizleme = new PictureEdit { Dock = DockStyle.Left, Width = 520 };
+        onizleme.Properties.SizeMode = PictureSizeMode.Zoom;
+        onizleme.Properties.ShowMenu = false;
+        onizleme.Properties.ReadOnly = true;
+        onizleme.Properties.NullText = "Önizleme yok";
+        Arayuz.ResimGoster(onizleme, belge.Okuma.OnizlemePng);
+        Controls.Add(onizleme);
     }
 
     // ================================================================== Arayüz kurulumu
@@ -366,16 +387,42 @@ public class FaturaDuzenleForm : BaseForm
                 FaturayiFormaAktar();
                 SonuclariGoster(await Servis<IFaturaService>().DogrulaAsync(_fatura));
             }
+            else if (_belge is not null)
+            {
+                if (_fatura.Firma is { Id: 0 } yeni)
+                {
+                    _onerilenFirma = yeni;
+                    _firmalar.Insert(0, yeni);   // Listede Id'si 0 olan geçici satır
+                }
+                FaturayiFormaAktar();
+                EksikTutarlariTamamla();
+                if (FormuFaturayaAktar())
+                    SonuclariGoster(await Servis<IFaturaService>().DogrulaAsync(_fatura));
+            }
         });
+    }
+
+    /// <summary>Belgede tutarlardan yalnızca ikisi okunabildiyse üçüncüsü hesaplanır.</summary>
+    private void EksikTutarlariTamamla()
+    {
+        var o = _belge!.Oneri;
+        var okunan = new List<TutarAlani>();
+        if (o.AraToplam is not null) okunan.Add(TutarAlani.AraToplam);
+        if (o.KdvTutari is not null) okunan.Add(TutarAlani.Kdv);
+        if (o.GenelToplam is not null) okunan.Add(TutarAlani.GenelToplam);
+
+        // Üçü de okunduysa hiçbiri "hesaplanmış" sayılmaz; tutarlılığı doğrulama kuralı kontrol eder.
+        _tutarlar.Ayarla(okunan.ToArray());
+        EksikTutariHesapla();
     }
 
     private void FaturayiFormaAktar()
     {
-        _cmbFirma.EditValue = _fatura.FirmaId;
+        _cmbFirma.EditValue = _fatura.FirmaId > 0 || _onerilenFirma is not null ? _fatura.FirmaId : null;
         _cmbKategori.EditValue = _fatura.KategoriId;
         _txtFaturaNo.Text = _fatura.FaturaNo;
         _txtEttn.Text = _fatura.Ettn?.ToString();
-        _dtFaturaTarihi.EditValue = _fatura.FaturaTarihi;
+        _dtFaturaTarihi.EditValue = _fatura.FaturaTarihi == default ? null : _fatura.FaturaTarihi;
         _dtSonOdeme.EditValue = _fatura.SonOdemeTarihi;
         _cmbParaBirimi.EditValue = _fatura.ParaBirimi;
         TutarlariYaz(() =>
@@ -400,6 +447,11 @@ public class FaturaDuzenleForm : BaseForm
         {
             _fatura.FirmaId = firmaId;
             _fatura.Firma = _firmalar.First(f => f.Id == firmaId);
+        }
+        else if (_cmbFirma.EditValue is 0 && _onerilenFirma is not null)
+        {
+            _fatura.FirmaId = 0;
+            _fatura.Firma = _onerilenFirma;   // Fatura kaydedilirken yeni firma olarak eklenir
         }
 
         _fatura.KategoriId = _cmbKategori.EditValue is int kategoriId ? kategoriId : null;
@@ -479,7 +531,9 @@ public class FaturaDuzenleForm : BaseForm
         {
             try
             {
-                rapor = await Servis<IFaturaService>().KaydetAsync(_fatura);
+                rapor = _belge is null
+                    ? await Servis<IFaturaService>().KaydetAsync(_fatura)
+                    : await Servis<IFaturaService>().BelgeyleKaydetAsync(_fatura, _belge);
             }
             catch (DogrulamaException ex)
             {
@@ -509,7 +563,7 @@ public class FaturaDuzenleForm : BaseForm
 
     private async Task YeniFirmaAsync()
     {
-        using var form = new FirmaDuzenleForm();
+        using var form = new FirmaDuzenleForm(oneri: _onerilenFirma);
         if (form.ShowDialog(this) != DialogResult.OK) return;
 
         await GuvenliCalistirAsync(async () =>
@@ -517,6 +571,7 @@ public class FaturaDuzenleForm : BaseForm
             _firmalar = await Servis<IFirmaService>().TumunuGetirAsync();
             _cmbFirma.Properties.DataSource = _firmalar;
             _cmbFirma.EditValue = form.KaydedilenFirmaId;
+            _onerilenFirma = null;
         });
     }
 
@@ -526,7 +581,16 @@ public class FaturaDuzenleForm : BaseForm
         _hataGosterici.ClearErrors();
         _sekmeler.SelectedTabPage = _sonucSayfasi;
 
-        var satirlar = rapor.Sonuclar
+        // Belgeden gelen faturada, okumayla ilgili notlar da aynı listede gösterilir.
+        var sonuclar = rapor.Sonuclar.Concat(_belge?.Notlar ?? new()).ToList();
+        if (_onerilenFirma is not null && _fatura.Firma == _onerilenFirma)
+            sonuclar.Add(new DogrulamaSonucu
+            {
+                Seviye = UyariSeviyesi.Bilgi,
+                Mesaj = $"'{_onerilenFirma.Unvan}' kayıtlı değil; fatura kaydedilince yeni firma olarak eklenecek."
+            });
+
+        var satirlar = sonuclar
             .OrderByDescending(s => s.Seviye)
             .Select(s => new SonucSatiri(s.Seviye.Ad(), s.Mesaj))
             .ToList();
@@ -534,7 +598,8 @@ public class FaturaDuzenleForm : BaseForm
             satirlar.Add(new SonucSatiri("Tamam", "Tüm kontrollerden geçti."));
         _gridSonuclar.DataSource = satirlar;
 
-        foreach (var sonuc in rapor.Sonuclar.Where(s => s.AlanAdi is not null))
+        // Küçükten büyüğe: aynı kutuda birden fazla sonuç varsa en önemlisi görünsün.
+        foreach (var sonuc in sonuclar.Where(s => s.AlanAdi is not null).OrderBy(s => s.Seviye))
         {
             if (!_alanKontrolleri.TryGetValue(sonuc.AlanAdi!, out var kontrol)) continue;
             var tur = sonuc.Seviye == UyariSeviyesi.Hata ? ErrorType.Critical : ErrorType.Warning;

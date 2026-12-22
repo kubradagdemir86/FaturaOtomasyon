@@ -97,6 +97,6 @@ public class BelgeRepository : Repository<Belge>, IBelgeRepository
 {
     public BelgeRepository(AppDbContext context) : base(context) { }
 
-    public Task<bool> HashVarMiAsync(string dosyaHash) =>
-        Tablo.AnyAsync(b => b.DosyaHash == dosyaHash);
+    public Task<Belge?> HashIleGetirAsync(string dosyaHash) =>
+        Tablo.AsNoTracking().Include(b => b.Fatura).FirstOrDefaultAsync(b => b.DosyaHash == dosyaHash);
 }
