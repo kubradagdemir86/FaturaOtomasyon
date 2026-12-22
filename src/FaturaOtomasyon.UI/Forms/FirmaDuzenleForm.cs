@@ -24,7 +24,8 @@ public class FirmaDuzenleForm : BaseForm
     private readonly MemoEdit _txtAdres = new();
 
     /// <param name="firmaId">0 ise yeni firma, değilse düzenlenecek firmanın Id'si.</param>
-    public FirmaDuzenleForm(int firmaId = 0)
+    /// <param name="oneri">Belgeden okunan firma bilgileri; verilirse kutular bunlarla dolu açılır.</param>
+    public FirmaDuzenleForm(int firmaId = 0, Firma? oneri = null)
     {
         _firmaId = firmaId;
         Text = firmaId == 0 ? "Yeni Firma" : "Firma Düzenle";
@@ -57,6 +58,18 @@ public class FirmaDuzenleForm : BaseForm
         Controls.Add(butonlar);
         AcceptButton = btnKaydet;
         CancelButton = btnIptal;
+
+        if (oneri is not null) FormaAktar(oneri);
+    }
+
+    private void FormaAktar(Firma f)
+    {
+        _txtUnvan.Text = f.Unvan;
+        _txtVergiNo.Text = f.VergiNo;
+        _txtVergiDairesi.Text = f.VergiDairesi;
+        _txtTelefon.Text = f.Telefon;
+        _txtEposta.Text = f.Eposta;
+        _txtAdres.Text = f.Adres;
     }
 
     protected override async void OnShown(EventArgs e)
@@ -67,12 +80,7 @@ public class FirmaDuzenleForm : BaseForm
         await GuvenliCalistirAsync(async () =>
         {
             _firma = await Servis<IFirmaService>().GetirAsync(_firmaId);
-            _txtUnvan.Text = _firma.Unvan;
-            _txtVergiNo.Text = _firma.VergiNo;
-            _txtVergiDairesi.Text = _firma.VergiDairesi;
-            _txtTelefon.Text = _firma.Telefon;
-            _txtEposta.Text = _firma.Eposta;
-            _txtAdres.Text = _firma.Adres;
+            FormaAktar(_firma);
         });
     }
 

@@ -94,7 +94,20 @@ public static class Arayuz
         return panel;
     }
 
-    /// <summary>Etiket (filtre şeritlerinde kutuların önündeki yazılar).</summary>
+    /// <summary>PNG/JPG baytlarını resim kutusunda gösterir; önceki resmin belleğini boşaltır.</summary>
+    public static void ResimGoster(PictureEdit kutu, byte[]? resimBaytlari)
+    {
+        var eski = kutu.Image;
+        kutu.Image = null;
+        eski?.Dispose();
+        if (resimBaytlari is null) return;
+
+        // Image.FromStream akışın açık kalmasını ister; kopyasını alıp akışı kapatıyoruz.
+        using var akis = new System.IO.MemoryStream(resimBaytlari);
+        using var resim = Image.FromStream(akis);
+        kutu.Image = new Bitmap(resim);
+    }
+
     /// <summary>Özet kartları eşit genişlikte yan yana dizer (DevExpress TablePanel).</summary>
     public static Control KartSirasi(params Control[] kartlar)
     {
@@ -113,6 +126,7 @@ public static class Arayuz
         return tablo;
     }
 
+    /// <summary>Etiket (filtre şeritlerinde kutuların önündeki yazılar).</summary>
     public static LabelControl Etiket(string yazi)
     {
         var etiket = new LabelControl { Text = yazi, Padding = new Padding(8, 0, 2, 0) };

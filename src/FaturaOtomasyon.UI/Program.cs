@@ -3,6 +3,7 @@ using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 using FaturaOtomasyon.Business;
 using FaturaOtomasyon.Business.BelgeIsleme;
+using FaturaOtomasyon.Business.YapayZeka;
 using FaturaOtomasyon.UI.Forms;
 using FaturaOtomasyon.UI.Yardimcilar;
 using Microsoft.Extensions.Configuration;
@@ -54,7 +55,9 @@ static class Program
         Servisler = new ServiceCollection()
             .AddIsKatmani(baglantiCumlesi, new OcrAyarlari(
                 TessdataKlasoru: System.IO.Path.Combine(AppContext.BaseDirectory, "tessdata"),
-                Dil: Ayarlar["Ocr:Dil"] ?? "tur"))
+                Dil: Ayarlar["Ocr:Dil"] ?? "tur"),
+                // Yalnızca model adı ayar dosyasından gelir; API anahtarı ortam değişkeninden okunur.
+                new GeminiAyarlari { Model = Ayarlar["Gemini:Model"] ?? GeminiAyarlari.VarsayilanModel })
             .BuildServiceProvider();
 
         // 3) Veritabanını hazırla

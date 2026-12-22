@@ -21,6 +21,12 @@ public interface IKategoriService
     Task SilAsync(int id);
 }
 
+public interface IBelgeAnalizService
+{
+    /// <summary>Okunmuş belgeden fatura alanlarını çıkarır. Belge zaten kayıtlıysa MukerrerKayitException fırlatır.</summary>
+    Task<BelgeIslemeSonucu> AnalizEtAsync(BelgeOkumaSonucu okuma, CancellationToken iptal = default);
+}
+
 public interface IFaturaService
 {
     Task<List<Fatura>> ListeleAsync(FaturaFiltresi filtre);
@@ -31,6 +37,11 @@ public interface IFaturaService
 
     /// <summary>Doğrular, hata yoksa onaylayıp kaydeder. Hata varsa DogrulamaException fırlatır.</summary>
     Task<DogrulamaRaporu> KaydetAsync(Fatura fatura);
+
+    /// <summary>
+    /// Belgeden oluşturulan faturayı; dosya kopyası, okunan metin ve yapay zekâ analizleriyle birlikte kaydeder.
+    /// </summary>
+    Task<DogrulamaRaporu> BelgeyleKaydetAsync(Fatura fatura, BelgeIslemeSonucu belge);
 
     Task SilAsync(int id);
     Task OdendiIsaretleAsync(int id);

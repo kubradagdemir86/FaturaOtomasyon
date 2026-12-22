@@ -1,7 +1,7 @@
-using System.IO;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using FaturaOtomasyon.Business.BelgeIsleme;
+using FaturaOtomasyon.Business.Services;
 using FaturaOtomasyon.Entities.DTOs;
 using FaturaOtomasyon.UI.Base;
 using FaturaOtomasyon.UI.Kontroller;
@@ -10,10 +10,10 @@ using FaturaOtomasyon.UI.Yardimcilar;
 namespace FaturaOtomasyon.UI.Forms;
 
 /// <summary>
-/// Belge okuma (OCR) ekranı — Aşama 5.
-/// Kullanıcı bir PDF / JPG / PNG seçer veya sürükler; program metni çıkarır ve
-/// solda belgenin görüntüsünü, sağda okunan metni gösterir.
-/// Sonraki aşamada bu metin yapay zekâya gönderilip fatura alanları otomatik doldurulacak.
+/// Belgeden fatura ekleme ekranı. Akış:
+///   1. Kullanıcı bir PDF / JPG / PNG seçer veya sürükler; metin çıkarılır (PDF metni ya da OCR).
+///   2. Metin yapay zekâya gönderilir; firma, tarih, tutar gibi alanlar ayrılır.
+///   3. Dolu fatura formu açılır; kullanıcı kontrol edip "Onayla ve Kaydet" der.
 /// </summary>
 public class BelgeOkuForm : BaseForm
 {
@@ -21,20 +21,24 @@ public class BelgeOkuForm : BaseForm
 
     private readonly OzetKarti _kartYontem = new("Yöntem", Ikonlar.Belge, Renkler.Mavi);
     private readonly OzetKarti _kartSayfa = new("Belge", Ikonlar.FaturaListesi, Renkler.Mor);
-    private readonly OzetKarti _kartSure = new("Süre", Ikonlar.Sure, Renkler.Turuncu);
+    private readonly OzetKarti _kartYapayZeka = new("Yapay Zekâ", Ikonlar.Sure, Renkler.Turuncu);
     private readonly OzetKarti _kartGuven = new("Okuma Güveni", Ikonlar.Onay, Renkler.Yesil);
 
     private readonly PictureEdit _onizleme = new() { Dock = DockStyle.Fill };
     private readonly MemoEdit _metin = new() { Dock = DockStyle.Fill };
     private readonly LabelControl _bilgi = new() { Dock = DockStyle.Bottom, AutoSizeMode = LabelAutoSizeMode.Vertical };
 
+    private BelgeOkumaSonucu? _okuma;      // Son okunan belge
+    private BelgeIslemeSonucu? _analiz;    // Son belgenin analizi (null: henüz analiz edilmedi)
+
     public BelgeOkuForm()
     {
-        Text = "Belge Okuma";
+        Text = "Belgeden Fatura Ekle";
 
-        var baslik = Arayuz.SayfaBasligi("Belge Okuma (OCR)",
-            "PDF, JPG veya PNG faturayı seçin ya da bu ekrana sürükleyin; program içindeki metni çıkarır.",
+        var baslik = Arayuz.SayfaBasligi("Belgeden Fatura Ekle",
+            "PDF, JPG veya PNG faturayı seçin ya da bu ekrana sürükleyin; bilgiler okunur, siz kontrol edip kaydedersiniz.",
             Arayuz.AnaButon("Belge Seç", Ikonlar.DosyaAc, async (_, _) => await BelgeSecAsync()),
+            Arayuz.Buton("Kontrol Et ve Kaydet", Ikonlar.Kaydet, async (_, _) => await KontrolVeKaydetAsync()),
             Arayuz.Buton("Metni Kopyala", Ikonlar.Kopyala, (_, _) => MetniKopyala()));
 
         // Sol: belge önizlemesi
@@ -45,6 +49,7 @@ public class BelgeOkuForm : BaseForm
 
         // Sağ: okunan metin (eş aralıklı yazı tipi, tablo düzenini korur)
         _metin.Properties.ReadOnly = true;
+        _metin.TabStop = false;        // Odak kendiliğinden buraya gelip tüm metni seçmesin
         _metin.Properties.ScrollBars = ScrollBars.Both;
         _metin.Properties.WordWrap = false;
         _metin.Properties.Appearance.Font = new Font("Consolas", 10F);
@@ -61,7 +66,7 @@ public class BelgeOkuForm : BaseForm
         bolme.Panel2.Controls.Add(_bilgi);
 
         Controls.Add(bolme);
-        Controls.Add(Arayuz.KartSirasi(_kartYontem, _kartSayfa, _kartSure, _kartGuven));
+        Controls.Add(Arayuz.KartSirasi(_kartYontem, _kartSayfa, _kartGuven, _kartYapayZeka));
         Controls.Add(baslik);
 
         KartlariTemizle();
@@ -73,7 +78,7 @@ public class BelgeOkuForm : BaseForm
     {
         using var dialog = new XtraOpenFileDialog { Filter = DosyaFiltresi, Title = "Fatura belgesi seçin" };
         if (dialog.ShowDialog(this) == DialogResult.OK)
-            await OkuAsync(dialog.FileName);
+            await IsleAsync(dialog.FileName);
     }
 
     private void SurukleBirakiHazirla(params Control[] kontroller)
@@ -86,7 +91,7 @@ public class BelgeOkuForm : BaseForm
             kontrol.DragDrop += async (_, e) =>
             {
                 if (e.Data?.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } dosyalar)
-                    await OkuAsync(dosyalar[0]);
+                    await IsleAsync(dosyalar[0]);
             };
         }
     }
@@ -95,11 +100,73 @@ public class BelgeOkuForm : BaseForm
     /// <summary>Dosyayı iş katmanına okutur; sonucu ekrana yansıtır. Bu metot dışarıdan da çağrılabilir.</summary>
     public async Task OkuAsync(string dosyaYolu)
     {
+        _okuma = null;
+        _analiz = null;
+        KartlariTemizle();
+        _metin.Text = "";
+        Arayuz.ResimGoster(_onizleme, null);
+
         BelgeOkumaSonucu? sonuc = null;
         var basarili = await GuvenliCalistirAsync(async () =>
             sonuc = await Servis<IBelgeOkuyucu>().OkuAsync(dosyaYolu));
 
-        if (basarili && sonuc is not null) SonucuGoster(sonuc);
+        if (!basarili || sonuc is null) return;
+        _okuma = sonuc;
+        SonucuGoster(sonuc);
+    }
+
+    /// <summary>Tüm akış: oku → analiz et → kontrol formunu aç.</summary>
+    private async Task IsleAsync(string dosyaYolu)
+    {
+        await OkuAsync(dosyaYolu);
+        if (_okuma is not null) await KontrolVeKaydetAsync();
+    }
+
+    /// <summary>Son okunan belgeyi yapay zekâya analiz ettirir; sonucu karta yazar. Dışarıdan da çağrılabilir.</summary>
+    public async Task<BelgeIslemeSonucu?> AnalizEtAsync()
+    {
+        if (_analiz is null && _okuma is { } okuma)
+        {
+            _kartYapayZeka.Deger = "Analiz ediliyor…";
+            _kartYapayZeka.AltYazi = "Fatura bilgileri çıkarılıyor";
+            await GuvenliCalistirAsync(async () => _analiz = await Servis<IBelgeAnalizService>().AnalizEtAsync(okuma));
+            AnaliziGoster();
+        }
+        return _analiz;
+    }
+
+    private void AnaliziGoster()
+    {
+        if (_analiz is not { Saglayici: { } saglayici } a)
+        {
+            _kartYapayZeka.Deger = "—";
+            _kartYapayZeka.AltYazi = "Bilgiler çıkarılmadı";
+            return;
+        }
+        _kartYapayZeka.Deger = a.Analizler[^1].ModelAdi is null ? "Yedek yöntem" : saglayici;
+        _kartYapayZeka.AltYazi = $"{a.Oneri.BulunanAlanSayisi}/{FaturaOnerisi.TemelAlanSayisi} alan bulundu • " +
+                                 $"{a.Analizler[^1].SureMs / 1000.0:0.0} sn";
+    }
+
+    private async Task KontrolVeKaydetAsync()
+    {
+        if (_okuma is null)
+        {
+            BilgiVer("Önce bir belge seçin.");
+            return;
+        }
+        if (await AnalizEtAsync() is not { } analiz) return;
+
+        using var form = new FaturaDuzenleForm(analiz);
+        if (form.ShowDialog(this) != DialogResult.OK) return;   // Vazgeçti: belge ekranda kalır, tekrar açabilir.
+
+        _okuma = null;
+        _analiz = null;
+        _metin.Text = "";
+        Arayuz.ResimGoster(_onizleme, null);
+        KartlariTemizle();
+        if (TopLevelControl is AnaForm ana) await ana.AcikEkranlariYenileAsync();
+        BilgiVer("Fatura ve belgesi kaydedildi. Fatura Listesi'nde görebilirsiniz.");
     }
 
     private void SonucuGoster(BelgeOkumaSonucu s)
@@ -107,7 +174,7 @@ public class BelgeOkuForm : BaseForm
         _metin.Text = s.Metin;
         _metin.SelectionStart = 0;     // Metin tamamen seçili (mavi) görünmesin, başa gidilsin
         _metin.SelectionLength = 0;
-        OnizlemeyiGoster(s.OnizlemePng);
+        Arayuz.ResimGoster(_onizleme, s.OnizlemePng);
 
         _kartYontem.Deger = s.OcrKullanildiMi ? "OCR" : "Metin katmanı";
         _kartYontem.AltYazi = s.OcrKullanildiMi
@@ -116,9 +183,6 @@ public class BelgeOkuForm : BaseForm
 
         _kartSayfa.Deger = $"{s.SayfaSayisi} sayfa";
         _kartSayfa.AltYazi = $"{s.BelgeTuru.ToString().ToUpperInvariant()} • {BoyutYazisi(s.DosyaBoyutu)}";
-
-        _kartSure.Deger = $"{s.SureMs / 1000.0:0.0} sn";
-        _kartSure.AltYazi = $"{s.Metin.Length:n0} karakter okundu";
 
         if (s.OcrGuveni is { } guven)
         {
@@ -137,28 +201,15 @@ public class BelgeOkuForm : BaseForm
         }
 
         // Alt bilgi satırı: dosya adı, SHA-256 özeti ve varsa uyarı notları
-        var satirlar = new List<string> { $"{s.DosyaAdi}   •   SHA-256: {s.DosyaHash[..16]}…" };
+        var satirlar = new List<string> { $"{s.DosyaAdi}   •   {s.Metin.Length:n0} karakter, {s.SureMs / 1000.0:0.0} sn   •   SHA-256: {s.DosyaHash[..16]}…" };
         satirlar.AddRange(s.Notlar.Select(n => "⚠ " + n));
         _bilgi.Text = string.Join(Environment.NewLine, satirlar);
         _bilgi.Appearance.ForeColor = s.Notlar.Count > 0 ? Renkler.TuruncuYazi : Renkler.Gri;
     }
 
-    private void OnizlemeyiGoster(byte[]? png)
-    {
-        var eski = _onizleme.Image;
-        _onizleme.Image = null;
-        eski?.Dispose();
-        if (png is null) return;
-
-        // Image.FromStream akışın açık kalmasını ister; kopyasını alıp akışı kapatıyoruz.
-        using var akis = new MemoryStream(png);
-        using var resim = Image.FromStream(akis);
-        _onizleme.Image = new Bitmap(resim);
-    }
-
     private void KartlariTemizle()
     {
-        foreach (var kart in new[] { _kartYontem, _kartSayfa, _kartSure, _kartGuven })
+        foreach (var kart in new[] { _kartYontem, _kartSayfa, _kartGuven, _kartYapayZeka })
         {
             kart.Deger = "—";
             kart.AltYazi = "Belge seçilmedi";
