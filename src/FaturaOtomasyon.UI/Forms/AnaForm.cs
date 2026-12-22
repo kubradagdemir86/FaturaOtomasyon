@@ -59,18 +59,15 @@ public class AnaForm : FluentDesignForm
         _menu.ViewType = AccordionControlViewType.Standard;
         _menu.AllowItemSelection = true;
 
+        // Bakılan ekranlar üstte, kayıt eklenen ekranlar altta
         var genelGrubu = Grup("Genel",
             Oge("Özet", Ikonlar.Ozet, () => EkranGosterAsync<OzetForm>()),
+            Oge("Fatura Listesi", Ikonlar.FaturaListesi, () => EkranGosterAsync<FaturaListesiForm>()),
             Oge("Raporlar", Ikonlar.Rapor, () => EkranGosterAsync<RaporForm>()));
 
-        var faturaGrubu = Grup("Faturalar",
-            Oge("Fatura Listesi", Ikonlar.FaturaListesi, () => EkranGosterAsync<FaturaListesiForm>()),
-            Oge("Yeni Fatura (Elle)", Ikonlar.Yeni, YeniFaturaAsync));
-
-        var belgeGrubu = Grup("Belgeler",
-            Oge("Belgeden Fatura Ekle", Ikonlar.Belge, () => EkranGosterAsync<BelgeOkuForm>()));
-
-        var tanimGrubu = Grup("Tanımlar",
+        var kayitGrubu = Grup("Kayıt İşlemleri",
+            Oge("Belgeden Fatura Ekle", Ikonlar.Belge, () => EkranGosterAsync<BelgeOkuForm>()),
+            Oge("Elle Fatura Ekle", Ikonlar.Yeni, YeniFaturaAsync),
             Oge("Firmalar", Ikonlar.Firma, () => EkranGosterAsync<FirmaListesiForm>()));
 
         var ornekGrubu = Grup("Örnek Veriler",
@@ -79,9 +76,7 @@ public class AnaForm : FluentDesignForm
         ornekGrubu.Expanded = false;   // Nadiren kullanılır; kapalı başlasın
 
         _menu.Elements.Add(genelGrubu);
-        _menu.Elements.Add(faturaGrubu);
-        _menu.Elements.Add(belgeGrubu);
-        _menu.Elements.Add(tanimGrubu);
+        _menu.Elements.Add(kayitGrubu);
         _menu.Elements.Add(ornekGrubu);
 
         // Menüde bir öğeye tıklanınca, öğenin Tag'inde sakladığımız işlemi çalıştır.
