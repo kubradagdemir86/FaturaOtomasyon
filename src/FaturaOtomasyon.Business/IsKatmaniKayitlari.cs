@@ -1,3 +1,4 @@
+using FaturaOtomasyon.Business.BelgeIsleme;
 using FaturaOtomasyon.Business.Dogrulama;
 using FaturaOtomasyon.Business.Services;
 using FaturaOtomasyon.DataAccess;
@@ -13,9 +14,18 @@ namespace FaturaOtomasyon.Business;
 /// </summary>
 public static class IsKatmaniKayitlari
 {
-    public static IServiceCollection AddIsKatmani(this IServiceCollection services, string baglantiCumlesi)
+    public static IServiceCollection AddIsKatmani(this IServiceCollection services, string baglantiCumlesi,
+        OcrAyarlari? ocrAyarlari = null)
     {
         services.AddVeriErisim(baglantiCumlesi);
+
+        // Belge okuma (Aşama 5). OCR motoru pahalı olduğu için tek örnek (Singleton) kullanılır.
+        services.AddSingleton(ocrAyarlari ?? new OcrAyarlari(Path.Combine(AppContext.BaseDirectory, "tessdata")));
+        services.AddSingleton<TesseractOcrMotoru>();
+        services.AddSingleton<IMetinCikarici, PdfMetinKatmaniCikarici>();
+        services.AddSingleton<IMetinCikarici, TaranmisPdfOcrCikarici>();
+        services.AddSingleton<IMetinCikarici, GoruntuOcrCikarici>();
+        services.AddSingleton<IBelgeOkuyucu, BelgeOkuyucu>();
 
         // Servisler
         services.AddScoped<IFirmaService, FirmaService>();

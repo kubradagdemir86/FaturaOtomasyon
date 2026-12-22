@@ -61,10 +61,14 @@ public class AnaForm : FluentDesignForm
             Oge("Fatura Listesi", Ikonlar.FaturaListesi, () => EkranGosterAsync<FaturaListesiForm>()),
             Oge("Yeni Fatura (Elle)", Ikonlar.Yeni, YeniFaturaAsync));
 
+        var belgeGrubu = Grup("Belgeler",
+            Oge("Belge Oku (OCR)", Ikonlar.Belge, () => EkranGosterAsync<BelgeOkuForm>()));
+
         var tanimGrubu = Grup("Tanımlar",
             Oge("Firmalar", Ikonlar.Firma, () => EkranGosterAsync<FirmaListesiForm>()));
 
         _menu.Elements.Add(faturaGrubu);
+        _menu.Elements.Add(belgeGrubu);
         _menu.Elements.Add(tanimGrubu);
 
         // Menüde bir öğeye tıklanınca, öğenin Tag'inde sakladığımız işlemi çalıştır.

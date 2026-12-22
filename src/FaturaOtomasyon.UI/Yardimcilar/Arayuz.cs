@@ -95,6 +95,24 @@ public static class Arayuz
     }
 
     /// <summary>Etiket (filtre şeritlerinde kutuların önündeki yazılar).</summary>
+    /// <summary>Özet kartları eşit genişlikte yan yana dizer (DevExpress TablePanel).</summary>
+    public static Control KartSirasi(params Control[] kartlar)
+    {
+        var tablo = new DevExpress.Utils.Layout.TablePanel
+        {
+            Dock = DockStyle.Top, Height = 118, Padding = new Padding(0, 0, 0, 14)
+        };
+        tablo.Rows.Add(new DevExpress.Utils.Layout.TablePanelRow(DevExpress.Utils.Layout.TablePanelEntityStyle.Relative, 100));
+        for (int i = 0; i < kartlar.Length; i++)
+        {
+            tablo.Columns.Add(new DevExpress.Utils.Layout.TablePanelColumn(
+                DevExpress.Utils.Layout.TablePanelEntityStyle.Relative, 100f / kartlar.Length));
+            tablo.Controls.Add(kartlar[i]);
+            tablo.SetCell(kartlar[i], 0, i);
+        }
+        return tablo;
+    }
+
     public static LabelControl Etiket(string yazi)
     {
         var etiket = new LabelControl { Text = yazi, Padding = new Padding(8, 0, 2, 0) };

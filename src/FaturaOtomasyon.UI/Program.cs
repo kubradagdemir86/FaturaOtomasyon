@@ -2,6 +2,7 @@ using System.Globalization;
 using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 using FaturaOtomasyon.Business;
+using FaturaOtomasyon.Business.BelgeIsleme;
 using FaturaOtomasyon.UI.Forms;
 using FaturaOtomasyon.UI.Yardimcilar;
 using Microsoft.Extensions.Configuration;
@@ -51,7 +52,9 @@ static class Program
 
         // 2) Servisleri kaydet (DI)
         Servisler = new ServiceCollection()
-            .AddIsKatmani(baglantiCumlesi)
+            .AddIsKatmani(baglantiCumlesi, new OcrAyarlari(
+                TessdataKlasoru: System.IO.Path.Combine(AppContext.BaseDirectory, "tessdata"),
+                Dil: Ayarlar["Ocr:Dil"] ?? "tur"))
             .BuildServiceProvider();
 
         // 3) Veritabanını hazırla
