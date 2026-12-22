@@ -79,7 +79,9 @@ C# / .NET 10, Windows Forms, DevExpress 26.1 (XtraGrid, XtraCharts, XtraReports)
 ## Kurulum
 
 1. **Visual Studio 2026** (.NET desktop development), **DevExpress 26.1** ve **SQL Server** kurulu olmalı.
-2. `src/FaturaOtomasyon.UI/appsettings.json` içindeki `FaturaDb` bağlantı cümlesini kendi SQL Server adınıza göre düzenleyin.
+2. `src/FaturaOtomasyon.UI` klasöründeki `appsettings.Local.ornek.json` dosyasını `appsettings.Local.json` adıyla kopyalayın ve
+   `FaturaDb` alanına kendi SQL Server bağlantı cümlenizi yazın
+   ([yazım kuralları](https://learn.microsoft.com/ef/core/miscellaneous/connection-strings)). Bu dosya `.gitignore` içindedir.
    Veritabanı ve tablolar ilk açılışta kendiliğinden oluşur.
 3. [Google AI Studio](https://aistudio.google.com/apikey) üzerinden bir Gemini anahtarı alın ve PowerShell'de kaydedin
    (anahtar olmadan da uygulama yedek yöntemle çalışır):
@@ -95,7 +97,7 @@ Denemek için: menüden **Örnek Veriler → Örnek Verileri Yükle** ve `ornek-
 ## Güvenlik ve gizlilik
 
 - API anahtarı koda, ayar dosyasına ya da repoya yazılmaz; Windows kullanıcı ortam değişkeninden okunur.
-- Bağlantı cümlesi Windows kimlik doğrulaması kullanır, şifre içermez.
+- Bağlantı cümlesi repoya gönderilmez; yalnızca yerel `appsettings.Local.json` dosyasında durur.
 - Belge metni analiz için Google Gemini'ye gönderilir. Ücretsiz katmanda Google bu verileri ürünlerini geliştirmek için
   kullanabilir; gerçek faturalarla kullanmadan önce bunu göz önünde bulundurun.
 - Onaylanan belgeler `Belgelerim\FaturaOtomasyon\Belgeler` klasöründe saklanır.

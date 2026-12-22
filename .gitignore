@@ -484,6 +484,7 @@ $RECYCLE.BIN/
 # --- Proje ozel ---
 # Gizli ayarlar (API anahtarlari asla repoya girmez)
 appsettings.Development.json
+appsettings.Local.json
 appsettings.*.local.json
 *.secrets.json
 .env
