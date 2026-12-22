@@ -42,14 +42,22 @@ static class Program
         WindowsFormsSettings.DefaultFont = new Font("Segoe UI", 9.75F);
         UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI);
 
-        // 1) Ayarları oku (appsettings.json)
+        // 1) Ayarları oku. Bağlantı cümlesi, GitHub'a gönderilmeyen appsettings.Local.json dosyasındadır.
         Ayarlar = new ConfigurationBuilder()
             .SetBasePath(AppContext.BaseDirectory)
             .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile("appsettings.Local.json", optional: true)
             .Build();
 
-        var baglantiCumlesi = Ayarlar.GetConnectionString("FaturaDb")
-            ?? throw new InvalidOperationException("appsettings.json içinde 'FaturaDb' bağlantı cümlesi yok.");
+        var baglantiCumlesi = Ayarlar.GetConnectionString("FaturaDb");
+        if (string.IsNullOrWhiteSpace(baglantiCumlesi))
+        {
+            XtraMessageBox.Show(
+                "Veritabanı bağlantı cümlesi bulunamadı.\n\nFaturaOtomasyon.UI klasöründeki appsettings.Local.ornek.json " +
+                "dosyasını appsettings.Local.json adıyla kopyalayın ve kendi SQL Server bilgilerinizi yazın.",
+                "Ayar Eksik", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
 
         // 2) Servisleri kaydet (DI)
         Servisler = new ServiceCollection()
@@ -69,7 +77,7 @@ static class Program
         {
             HataYoneticisi.Kaydet(ex);
             XtraMessageBox.Show(
-                "Veritabanına bağlanılamadı. SQL Server'ın çalıştığından ve appsettings.json içindeki " +
+                "Veritabanına bağlanılamadı. SQL Server'ın çalıştığından ve appsettings.Local.json içindeki " +
                 "bağlantı cümlesinin doğru olduğundan emin olun.\n\nAyrıntı: " + ex.Message,
                 "Bağlantı Hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
