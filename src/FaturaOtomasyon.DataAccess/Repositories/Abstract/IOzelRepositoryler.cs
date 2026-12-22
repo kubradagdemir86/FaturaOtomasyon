@@ -8,6 +8,9 @@ namespace FaturaOtomasyon.DataAccess.Repositories.Abstract;
 
 public interface IFirmaRepository : IRepository<Firma>
 {
+    /// <summary>Yalnızca göstermek için: her seferinde veritabanındaki güncel hali getirir.</summary>
+    Task<List<Firma>> ListeleAsync();
+
     Task<Firma?> VergiNoIleGetirAsync(string vergiNo);
     Task<bool> FaturasiVarMiAsync(int firmaId);
 }

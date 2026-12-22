@@ -78,6 +78,7 @@ public class FaturaListesiForm : BaseForm, IYenilenebilir
         Arayuz.Sutun(g, nameof(FaturaSatiri.SonOdemeTarihi), "Son Ödeme", "d", 95);
         Arayuz.Sutun(g, nameof(FaturaSatiri.KdvTutari), "KDV", "n2", 90);
         var colGenel = Arayuz.Sutun(g, nameof(FaturaSatiri.GenelToplam), "Genel Toplam", "n2", 120);
+        Arayuz.Sutun(g, nameof(FaturaSatiri.ParaBirimi), "Birim", genislik: 55);
         var colDurum = Arayuz.Sutun(g, nameof(FaturaSatiri.Durum), "Durum", genislik: 100);
         var colVade = Arayuz.Sutun(g, nameof(FaturaSatiri.VadeDurumu), "Vade", genislik: 115);
         var colUyari = Arayuz.Sutun(g, nameof(FaturaSatiri.UyariSayisi), "Uyarı", genislik: 60);
@@ -93,7 +94,6 @@ public class FaturaListesiForm : BaseForm, IYenilenebilir
         // Alt toplam satırı
         g.OptionsView.ShowFooter = true;
         colNo.Summary.Add(SummaryItemType.Count, nameof(FaturaSatiri.FaturaNo), "{0} fatura");
-        colGenel.Summary.Add(SummaryItemType.Sum, nameof(FaturaSatiri.GenelToplam), "{0:n2}");
 
         // Koşullu biçimlendirme: durum ve vade hücreleri renkli "etiket" gibi görünür.
         g.FormatRules.Add(Arayuz.RenkKurali(colDurum, "[Durum] = 'Ödendi'", Renkler.YesilZemin, Renkler.YesilYazi, kalin: true));
@@ -208,7 +208,7 @@ public class FaturaListesiForm : BaseForm, IYenilenebilir
         {
             var seciliFirma = _cmbFirma.EditValue;
             _filtreDegisiyor = true;
-            _cmbFirma.Properties.DataSource = await Servis<IFirmaService>().TumunuGetirAsync();
+            _cmbFirma.Properties.DataSource = await Servis<IFirmaService>().ListeleAsync();
             _cmbFirma.EditValue = seciliFirma;
             _filtreDegisiyor = false;
             _cmbKategori.Properties.DataSource ??= await Servis<IKategoriService>().TumunuGetirAsync();
@@ -225,14 +225,17 @@ public class FaturaListesiForm : BaseForm, IYenilenebilir
     private void KartlariGuncelle(List<FaturaSatiri> satirlar)
     {
         var gecerli = satirlar.Where(s => s.Durum != FaturaDurumu.Iptal.Ad()).ToList();
-        var odenmemis = gecerli.Where(s => s.Durum == FaturaDurumu.Onaylandi.Ad()).ToList();
+        // Farklı para birimleri toplanmaz: tutar kartları yalnızca TL faturaları kapsar.
+        var tl = gecerli.Where(s => s.ParaBirimi == "TRY").ToList();
+        var odenmemis = tl.Where(s => s.Durum == FaturaDurumu.Onaylandi.Ad()).ToList();
         var gecmis = odenmemis.Where(s => s.VadeDurumu == "Vadesi geçti").ToList();
 
         _kartSayi.Deger = gecerli.Count.ToString("n0");
         _kartSayi.AltYazi = $"{satirlar.Count - gecerli.Count} iptal edilmiş";
 
-        _kartToplam.Deger = $"₺{gecerli.Sum(s => s.GenelToplam):n2}";
-        _kartToplam.AltYazi = $"KDV: ₺{gecerli.Sum(s => s.KdvTutari):n2}";
+        _kartToplam.Deger = $"₺{tl.Sum(s => s.GenelToplam):n2}";
+        _kartToplam.AltYazi = $"KDV: ₺{tl.Sum(s => s.KdvTutari):n2}" +
+                               (tl.Count < gecerli.Count ? $" (+{gecerli.Count - tl.Count} döviz)" : "");
 
         _kartOdenmemis.Deger = $"₺{odenmemis.Sum(s => s.GenelToplam):n2}";
         _kartOdenmemis.AltYazi = $"{odenmemis.Count} fatura ödeme bekliyor";

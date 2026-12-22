@@ -41,7 +41,7 @@ public class FirmaListesiForm : BaseForm, IYenilenebilir
     {
         await GuvenliCalistirAsync(async () =>
         {
-            _grid.DataSource = await Servis<IFirmaService>().TumunuGetirAsync();
+            _grid.DataSource = await Servis<IFirmaService>().ListeleAsync();
         });
     }
 

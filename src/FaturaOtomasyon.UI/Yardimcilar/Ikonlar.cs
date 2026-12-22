@@ -19,6 +19,10 @@ public static class Ikonlar
     public static SvgImage? Onay => Getir("svgimages/icon builder/actions_checkcircled.svg");
     public static SvgImage? Iptal => Getir("svgimages/icon builder/actions_deletecircled.svg");
     public static SvgImage? Excel => Getir("svgimages/export/exporttoxlsx.svg");
+    public static SvgImage? Pdf => Getir("svgimages/export/exporttopdf.svg");
+    public static SvgImage? Yazdir => Getir("svgimages/print/print.svg");
+    public static SvgImage? Rapor => Getir("svgimages/business objects/bo_report.svg") ?? Getir("svgimages/print/print.svg");
+    public static SvgImage? Ozet => Getir("svgimages/business objects/bo_dashboard.svg") ?? Getir("svgimages/chart/charttype_bar.svg");
     public static SvgImage? Kaydet => Getir("svgimages/save/save.svg");
     public static SvgImage? Belge => Getir("svgimages/business objects/bo_document.svg") ?? Getir("svgimages/actions/open.svg");
     public static SvgImage? DosyaAc => Getir("svgimages/actions/open.svg");

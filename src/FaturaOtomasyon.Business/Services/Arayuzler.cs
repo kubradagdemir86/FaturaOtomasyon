@@ -9,6 +9,9 @@ namespace FaturaOtomasyon.Business.Services;
 public interface IFirmaService
 {
     Task<List<Firma>> TumunuGetirAsync();
+
+    /// <summary>Liste ekranları için: veritabanındaki güncel hali getirir.</summary>
+    Task<List<Firma>> ListeleAsync();
     Task<Firma> GetirAsync(int id);
     Task KaydetAsync(Firma firma);
     Task SilAsync(int id);
@@ -19,6 +22,15 @@ public interface IKategoriService
     Task<List<Kategori>> TumunuGetirAsync();
     Task KaydetAsync(Kategori kategori);
     Task SilAsync(int id);
+}
+
+public interface IRaporService
+{
+    Task<FaturaRaporu> GunlukAsync(DateTime gun);
+    Task<FaturaRaporu> AylikAsync(int yil, int ay);
+
+    /// <summary>Özet ekranının sayıları ve grafikleri (içinde bulunulan ay dahil son aylar).</summary>
+    Task<OzetVerisi> OzetAsync(int aySayisi = 12);
 }
 
 public interface IBelgeAnalizService

@@ -17,6 +17,8 @@ public class FirmaService : IFirmaService
 
     public Task<List<Firma>> TumunuGetirAsync() => _firmaRepository.TumunuGetirAsync();
 
+    public Task<List<Firma>> ListeleAsync() => _firmaRepository.ListeleAsync();
+
     public async Task<Firma> GetirAsync(int id) =>
         await _firmaRepository.GetirAsync(id) ?? throw new KayitBulunamadiException("Firma", id);
 

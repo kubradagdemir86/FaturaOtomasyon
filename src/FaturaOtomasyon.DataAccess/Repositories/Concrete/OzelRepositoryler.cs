@@ -14,6 +14,11 @@ public class FirmaRepository : Repository<Firma>, IFirmaRepository
     public override Task<List<Firma>> TumunuGetirAsync() =>
         Tablo.OrderBy(f => f.Unvan).ToListAsync();
 
+    // AsNoTracking: DbContext normalde okuduğu nesneyi hatırlar ve tekrar sorulunca eski halini verir.
+    // Liste ekranlarında bu istenmez; başka pencerede yapılan değişiklik hemen görünmeli.
+    public Task<List<Firma>> ListeleAsync() =>
+        Tablo.AsNoTracking().OrderBy(f => f.Unvan).ToListAsync();
+
     public Task<Firma?> VergiNoIleGetirAsync(string vergiNo) =>
         Tablo.FirstOrDefaultAsync(f => f.VergiNo == vergiNo);
 
@@ -48,7 +53,8 @@ public class FaturaRepository : Repository<Fatura>, IFaturaRepository
     {
         // IQueryable: sorgu henüz çalışmadı, sadece "tarif" ediliyor.
         // Koşulları adım adım ekliyoruz; ToListAsync() denince tek bir SQL sorgusu olarak çalışır.
-        IQueryable<Fatura> sorgu = Tablo
+        // AsNoTracking: liste yalnızca gösterim içindir; her yenilemede güncel veri gelsin.
+        IQueryable<Fatura> sorgu = Tablo.AsNoTracking()
             .Include(f => f.Firma)
             .Include(f => f.Kategori)
             .Include(f => f.Uyarilar);
