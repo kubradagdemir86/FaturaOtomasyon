@@ -65,7 +65,7 @@ public class BelgeAnalizService : IBelgeAnalizService
                 var (oneri, ham) = await cikarici.CikarAsync(okuma.Metin, kategoriAdlari, iptal);
                 analiz.HamYanitJson = ham;
                 Temizle(oneri);
-                FaturaNoDuzelt(oneri, notlar);
+                FaturaNoDuzelt(oneri, okuma.Metin, notlar);
                 MetinleKarsilastir(oneri, okuma.Metin, notlar);
                 DusukGuvenleriEkle(oneri, notlar);
 
@@ -121,19 +121,43 @@ public class BelgeAnalizService : IBelgeAnalizService
     }
 
     /// <summary>
-    /// e-Fatura / e-Arşiv numarası her zaman 16 karakterdir (3 harf-rakam + yıl + 9 rakam). OCR bazen başa
-    /// fazladan karakter ekler ("ODK2026…" → "0ODK2026…"); bunu düzeltir ve kullanıcıya bildirir.
+    /// e-Fatura / e-Arşiv numarası her zaman 16 karakterdir (3 harf-rakam + yıl + 9 rakam). OCR iki tür hata yapar:
+    /// başa fazladan karakter ekler ("0ODK2026…") ya da son haneleri boşlukla ayırır ("LZT202600000064 1").
+    /// İkisi de düzeltilip bildirilir; eksik numara tamamlanamıyorsa yalnızca uyarı verilir.
     /// </summary>
-    private static void FaturaNoDuzelt(FaturaOnerisi o, List<DogrulamaSonucu> notlar)
+    private static void FaturaNoDuzelt(FaturaOnerisi o, string metin, List<DogrulamaSonucu> notlar)
     {
-        if (o.FaturaNo is not { Length: 17 or 18 } no) return;
-        var m = Regex.Match(no, @"^.{1,2}([A-Z0-9]{3}20\d{2}[0-9]{9})$");
-        if (!m.Success) return;
+        if (o.FaturaNo is not { } okunan) return;
 
-        o.FaturaNo = m.Groups[1].Value;
+        var no = Regex.Replace(okunan, @"\s", "");
+        var fazla = Regex.Match(no, @"^.{1,2}([A-Z0-9]{3}20\d{2}[0-9]{9})$");
+        if (fazla.Success)
+            no = fazla.Groups[1].Value;
+        else if (Regex.IsMatch(no, @"^[A-Z][A-Z0-9]{2}20\d{2}[0-9]{4,8}$"))   // e-Fatura biçiminde ama kısa
+            no = EksikHaneleriBul(no, metin) ?? no;
+
+        bool kisaKaldi = Regex.IsMatch(no, @"^[A-Z][A-Z0-9]{2}20\d{2}[0-9]{4,8}$");
+        if (no == okunan && !kisaKaldi) return;
+
+        o.FaturaNo = no;
         o.Guvenler[nameof(o.FaturaNo)] = 0.5m;
-        notlar.Add(Not($"Fatura numarası '{no}' okundu, 16 karakter kuralına göre '{o.FaturaNo}' yapıldı; belgeyle karşılaştırın.",
+        notlar.Add(Not(kisaKaldi
+            ? $"Fatura numarası '{no}' {no.Length} karakter okundu; e-Fatura numarası 16 karakterdir. Eksik hane olabilir, belgeye bakıp tamamlayın."
+            : $"Fatura numarası '{okunan}' okundu, 16 karakter kuralına göre '{no}' yapıldı; belgeyle karşılaştırın.",
             nameof(o.FaturaNo)));
+    }
+
+    /// <summary>
+    /// Belge metninde numaranın hemen ardından, aynı satırda boşlukla ayrılmış haneleri arar.
+    /// Yalnızca toplam tam 16 karaktere ulaşıyorsa birleştirir; başka bir sayıyı numaraya eklemez.
+    /// </summary>
+    private static string? EksikHaneleriBul(string no, string metin)
+    {
+        const string bosluk = @"[ \t]?";
+        var desen = string.Join(bosluk, no.ToCharArray())
+            + $@"((?:{bosluk}[0-9]){{{16 - no.Length}}})(?![ \t]?[0-9]|[.,/][0-9])";
+        var m = Regex.Match(metin, desen);
+        return m.Success ? no + Regex.Replace(m.Groups[1].Value, @"\s", "") : null;
     }
 
     /// <summary>
